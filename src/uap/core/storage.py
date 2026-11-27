@@ -128,6 +128,84 @@ class LocalDatabase:
                     created_at TEXT NOT NULL,
                     FOREIGN KEY(run_id) REFERENCES workflow_runs(id) ON DELETE CASCADE
                 );
+
+                -- Phase 2: In-UI Provider & API Key Manager
+                CREATE TABLE IF NOT EXISTS provider_configs (
+                    name TEXT PRIMARY KEY,
+                    label TEXT NOT NULL,
+                    base_url TEXT NOT NULL,
+                    protocol TEXT NOT NULL DEFAULT 'openai',
+                    default_model TEXT NOT NULL,
+                    api_keys_json TEXT NOT NULL DEFAULT '[]',
+                    extra_headers_json TEXT NOT NULL DEFAULT '{}',
+                    enabled INTEGER NOT NULL DEFAULT 1,
+                    updated_at TEXT NOT NULL
+                );
+
+                -- Phase 2: Custom Multi-Agent Builder & Shared Blackboard Teams
+                CREATE TABLE IF NOT EXISTS custom_agents (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    persona TEXT NOT NULL DEFAULT 'developer',
+                    system_prompt TEXT NOT NULL,
+                    provider TEXT NOT NULL,
+                    model TEXT NOT NULL,
+                    allowed_connectors_json TEXT NOT NULL DEFAULT '[]',
+                    max_usd_per_task REAL NOT NULL DEFAULT 0.50,
+                    shadow_mode INTEGER NOT NULL DEFAULT 1,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS agent_teams (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    description TEXT NOT NULL,
+                    agent_ids_json TEXT NOT NULL DEFAULT '[]',
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS blackboard_entries (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    run_id TEXT NOT NULL,
+                    team_id TEXT NOT NULL,
+                    agent_id TEXT NOT NULL,
+                    slot_key TEXT NOT NULL,
+                    value_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+
+                -- Phase 2: Universal Live Connectors Hub (DB, Hosting, CI/CD, APIs, Apps)
+                CREATE TABLE IF NOT EXISTS connectors (
+                    id TEXT PRIMARY KEY,
+                    kind TEXT NOT NULL,
+                    name TEXT NOT NULL,
+                    category TEXT NOT NULL DEFAULT 'developer',
+                    config_json TEXT NOT NULL DEFAULT '{}',
+                    secret_value TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'configured',
+                    last_checked_at TEXT,
+                    last_result_json TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+
+                -- Phase 2: MCP Server Registry & Rug-Pull Schema Lock
+                CREATE TABLE IF NOT EXISTS mcp_servers (
+                    id TEXT PRIMARY KEY,
+                    preset_id TEXT,
+                    name TEXT NOT NULL,
+                    category TEXT NOT NULL,
+                    transport TEXT NOT NULL,
+                    command_or_url TEXT NOT NULL,
+                    schema_hash TEXT NOT NULL,
+                    tools_json TEXT NOT NULL DEFAULT '[]',
+                    approved INTEGER NOT NULL DEFAULT 1,
+                    locked INTEGER NOT NULL DEFAULT 1,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
                 """
             )
             self._conn.commit()

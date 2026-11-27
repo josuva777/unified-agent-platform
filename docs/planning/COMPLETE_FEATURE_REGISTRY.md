@@ -1,6 +1,6 @@
 # Complete Traceable Feature Registry (Zero-Drop Master Index)
 
-Every capability from `docs/source/Hybrid BYOK AI Agent Platform - Google Gemini.pdf` (68 pages) and the ChatGPT architecture sessions is registered here with a unique ID, source page reference, target phase, and current verified status.
+Every capability from `docs/source/Hybrid BYOK AI Agent Platform - Google Gemini.pdf` (68 pages), the ChatGPT architecture sessions, and owner feature expansions is registered here with a unique ID, source reference, target phase, and current verified status.
 
 Status Legend: `implemented+tested` (live in current codebase with passing `pytest` proof) | `planned` (scheduled in upcoming phase; never faked in UI).
 
@@ -22,18 +22,21 @@ Status Legend: `implemented+tested` (live in current codebase with passing `pyte
 | UAP-014 | Zero-Migration Universal Folder Mount (Link Existing Vault/Folder In-Place) | PDF p. 42 | All | Phase 1 | `implemented+tested` |
 | UAP-015 | Explore → Freeze → Self-Heal Workflow Engine ($0.00 Compiled Nodes + Semantic Assertions) | PDF pp. 2–3, 10, 22–23 | P3, P4, P1 | Phase 1 | `implemented+tested` |
 | UAP-016 | Built-In Step-by-Step Replay Time-Machine (Replay from Step N) | PDF p. 11 | P4, P3 | Phase 1 | `implemented+tested` |
-| UAP-017 | Real-Time Hardware Governor (`Safe Budget = Free RAM - 20% OS Buffer` + Manual Sliders) | PDF pp. 52–54, 66 | All | Phase 1 | `implemented+tested` |
-| UAP-018 | Live Web Studio UI (`localhost:8420`) + Terminal CLI (`uap`) | PDF pp. 10, 37 | All | Phase 1 | `implemented+tested` |
-| UAP-019 | 5-Protocol Agentic Web Stack (Stateless MCP, MCP Code Mode, WebMCP, A2A Agent Cards, AG-UI, `AGENTS.md` Sync) | PDF pp. 16, 38–40, 65 | P4, P3 | Phase 2 | `planned` |
-| UAP-020 | MCP Supply-Chain Security (`--ignore-scripts`, Lockfile Hash Pinning, Tool Poisoning/Rug-Pull Lock, Zero-Token Dynamic Tool Router) | PDF pp. 35–36, 39–40 | P4, P3 | Phase 2 | `planned` |
-| UAP-021 | QuickJS WASM / WASI Micro-Sandbox + AST Pre-Execution Policy Gate + Checkpoint Pause + `vfs://` Binary Handles | PDF pp. 38–40, 46, 63 | P4, P3 | Phase 2 | `planned` |
-| UAP-022 | Top 15 Verified 1-Click MCP Presets (Context7, AgentMail, Crawl4AI/Exa, GitHub, Postgres/DuckDB, Obsidian/Notion, Linear/Jira, etc.) | PDF pp. 35, 65–66 | All | Phase 2 | `planned` |
-| UAP-023 | Ultra-Light AI Browser Stack (Lightpanda Zig / Playwright CDP + Network-First Interception + Reverse-API Harvester) | PDF pp. 21, 26–27, 34, 63 | P3, P4, P2 | Phase 2 | `planned` |
-| UAP-024 | Pocket Gateways (Telegram, WhatsApp, Discord, Slack) + 1-Tap Mobile Approve/Reject | PDF pp. 3, 10, 19 | P1, P3 | Phase 2 | `planned` |
-| UAP-025 | Zero-Token Event Watchers + Tiny Local Urgency Classifier + "Morning Pulse" Executive Brief (Claude Duet Fix) | PDF pp. 40–41 | P1, P3 | Phase 2 | `planned` |
+| UAP-017 | Real-Time Hardware Governor (`Safe Budget = Free RAM - 20% OS Buffer` + Manual Sliders + Windows/Linux/macOS RSS) | PDF pp. 52–54, 66 | All | Phase 1 | `implemented+tested` |
+| UAP-018 | Top-Notch Redesigned Web Studio UI v0.2 (Interactive Draggable Obsidian-Style Knowledge Graph, Real Chat UI, Adaptive Persona Switcher) + `python -m uap` CLI | PDF pp. 10, 32, 37, 42–43 | All | Phase 2 | `implemented+tested` |
+| UAP-038 | In-UI Providers & API Keys Manager (OpenRouter, OmniRouter, Free LLM APIs, Custom Base URLs + Live Test Connection, Zero `.env` Editing) | Owner Expansion (Phase 2) | All | Phase 2 | `implemented+tested` |
+| UAP-039 | Custom Multi-Agent Builder & Shared Blackboard Multi-Agent Teams (Create & Run Specialized Agents inside Studio) | Owner Expansion; PDF p. 22 | All | Phase 2 | `implemented+tested` |
+| UAP-040 | Universal Live Connectors Hub (Live SQLite DB Schema & Safe Read-Only SQL, GitHub CI/CD, Vercel Hosting, HTTP Health, Local Folder Mount) | Owner Expansion (Phase 2) | P4, P3, All | Phase 2 | `implemented+tested` |
+| UAP-019 | 5-Protocol Agentic Web Stack (MCP Registry + A2A `/.well-known/agent-card.json` live in Phase 2; WebMCP/AG-UI/`AGENTS.md` sync in Phase 3) | PDF pp. 16, 38–40, 65 | P4, P3 | Phase 2–3 | `implemented+tested` (MCP+A2A) |
+| UAP-020 | MCP Supply-Chain Security (Tool Description Prompt-Injection Sanitizer, SHA-256 Rug-Pull Schema Lock, Zero-Token Dynamic MCP Tool Router) | PDF pp. 35–36, 39–40 | P4, P3 | Phase 2 | `implemented+tested` |
+| UAP-022 | Top 15 Verified 1-Click MCP Presets (Context7, AgentMail, Lightpanda/CDP, Crawl4AI/Exa, Graphify, GitHub, Supabase/Postgres, Obsidian/Notion, Linear/Jira/Slack, Workspace/M365, Stripe, Shopify, Cloudflare, Figma, PubMed/ArXiv) | PDF pp. 35, 65–66 | All | Phase 2 | `implemented+tested` |
+| UAP-021 | QuickJS WASM / WASI Micro-Sandbox + AST Pre-Execution Policy Gate + Checkpoint Pause + `vfs://` Binary Handles | PDF pp. 38–40, 46, 63 | P4, P3 | Phase 3 | `planned` |
+| UAP-023 | Ultra-Light AI Browser Stack (Lightpanda Zig / Playwright CDP + Network-First Interception + Reverse-API Harvester) | PDF pp. 21, 26–27, 34, 63 | P3, P4, P2 | Phase 3 | `planned` |
+| UAP-024 | Pocket Gateways (Telegram, WhatsApp, Discord, Slack) + 1-Tap Mobile Approve/Reject | PDF pp. 3, 10, 19 | P1, P3 | Phase 3 | `planned` |
+| UAP-025 | Zero-Token Event Watchers + Tiny Local Urgency Classifier + "Morning Pulse" Executive Brief (Claude Duet Fix) | PDF pp. 40–41 | P1, P3 | Phase 3 | `planned` |
 | UAP-026 | Tree-Sitter Zero-Token AST Codebase Graph + Pre-Prompt Symbol Injection (Anti-Bloat Guard) | PDF pp. 7, 16, 25, 64 | P4 | Phase 3 | `planned` |
 | UAP-027 | OverlayFS Scratch Workspaces + Shadow-Branch Diff Viewer + Atomic Git Commits | PDF pp. 6, 12, 20 | P4 | Phase 3 | `planned` |
-| UAP-028 | Shared Blackboard Multi-Agent State Store + Speculative Swarm Racing (Best-of-N in Git Worktrees + Mock I/O) | PDF pp. 16–17, 22–24 | P4, P3 | Phase 3 | `planned` |
+| UAP-028 | Speculative Swarm Racing (Best-of-N in Isolated Git Worktrees + Mocked I/O Multiplexer) | PDF pp. 16–17, 23–24 | P4, P3 | Phase 3 | `planned` |
 | UAP-029 | Visual Sketch-to-Agent Canvas (Excalidraw/tldraw + React Flow Node Graph) | PDF pp. 32, 62 | P3, P2, P4 | Phase 3 | `planned` |
 | UAP-030 | Autonomous Linear-Style Kanban Board + Ceremony Killer (Context-Switch Snapshots & Passive Tracker Sync) | PDF pp. 17, 33, 62 | P3, P4 | Phase 3 | `planned` |
 | UAP-031 | 10 Everyday Software Suites (Strict Grounding NotebookLM Mode, Local Audio Transcription, Anki Flashcards, DuckDB/FFmpeg/Pandoc File Swiss-Army Knife, API Studio, Local Secret Vaults) | PDF pp. 33–34, 46–47, 64–65 | All | Phase 3 | `planned` |
