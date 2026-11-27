@@ -328,6 +328,14 @@ class LocalDatabase:
                     status TEXT NOT NULL,
                     created_at TEXT NOT NULL
                 );
+
+                -- v1.1: Per-Mode (fast/normal/high/xhigh) User Model Overrides
+                CREATE TABLE IF NOT EXISTS mode_routing (
+                    mode TEXT PRIMARY KEY,
+                    provider TEXT NOT NULL,
+                    model TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
                 """
             )
             self._conn.commit()

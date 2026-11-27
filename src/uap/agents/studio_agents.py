@@ -188,3 +188,57 @@ class AgentStudioManager:
             "blackboard": blackboard,
             "agent_outputs": outputs,
         }
+
+    def build_agent_from_prompt(self, user_description: str, provider: str = "openrouter", model: str = "openrouter/free") -> Dict[str, Any]:
+        """Chat-to-Agent Builder: turns plain English into a real saved agent with n8n nodes + editable code."""
+        desc = user_description.strip()
+        words = [w for w in desc.replace(",", " ").split() if len(w) > 2]
+        name = " ".join(w.capitalize() for w in words[:3]) + " Agent" if words else "Custom Specialist Agent"
+        system_prompt = (
+            f"You are {name}. Your primary mission: {desc}. "
+            "Be concise, use connected tools safely, respect Shadow Mode, and minimize token usage."
+        )
+        agent = self.create_agent(
+            name=name,
+            role=desc[:140],
+            system_prompt=system_prompt,
+            provider=provider,
+            model=model,
+        )
+        return {**agent, "views": self.get_agent_views(agent["id"])}
+
+    def get_agent_views(self, agent_id: str) -> Dict[str, Any]:
+        """Return both n8n-style visual node graph AND runnable Python code for any agent."""
+        agt = self.get_agent(agent_id)
+        if not agt:
+            raise KeyError(f"Agent '{agent_id}' not found")
+        n8n_nodes = [
+            {"id": "n1", "type": "trigger", "label": "Chat / Webhook Trigger", "x": 40, "y": 90},
+            {"id": "n2", "type": "optimizer", "label": "Token Compressor (60%+) & PII Airlock", "x": 240, "y": 90},
+            {"id": "n3", "type": "agent", "label": f"{agt['name']} ({agt['provider']}/{agt['model']})", "x": 480, "y": 90},
+            {"id": "n4", "type": "tools", "label": f"Connectors & MCP ({len(agt['allowed_connectors'])} attached)", "x": 740, "y": 90},
+            {"id": "n5", "type": "output", "label": "Shadow Gate & Response", "x": 980, "y": 90},
+        ]
+        n8n_edges = [
+            {"from": "n1", "to": "n2"},
+            {"from": "n2", "to": "n3"},
+            {"from": "n3", "to": "n4"},
+            {"from": "n4", "to": "n5"},
+        ]
+        code = (
+            f"# Auto-generated runnable agent definition: {agt['name']}\n"
+            "import asyncio\n"
+            "from uap.api.server import PlatformRuntime\n\n"
+            "async def run(prompt: str):\n"
+            "    rt = PlatformRuntime()\n"
+            "    res = await rt.router.chat(\n"
+            "        messages=[{'role': 'user', 'content': prompt}],\n"
+            f"        provider={agt['provider']!r},\n"
+            f"        model={agt['model']!r},\n"
+            f"        system_static={agt['system_prompt']!r},\n"
+            "    )\n"
+            "    return res.content\n\n"
+            "if __name__ == '__main__':\n"
+            "    print(asyncio.run(run('Run your primary task')))\n"
+        )
+        return {"agent_id": agent_id, "n8n_graph": {"nodes": n8n_nodes, "edges": n8n_edges}, "python_code": code}

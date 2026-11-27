@@ -41,6 +41,7 @@ class ChatRequest(BaseModel):
     message: str
     provider: Optional[str] = None
     model: Optional[str] = None
+    mode: Optional[str] = None
     agent_id: Optional[str] = None
     memory_query: Optional[str] = None
     task_id: Optional[str] = None
@@ -130,8 +131,8 @@ class WorkflowReplayBody(BaseModel):
 class ProviderUpsertBody(BaseModel):
     name: str
     label: str = ""
-    base_url: str
-    default_model: str = "auto"
+    base_url: str = ""
+    default_model: str = ""
     api_keys: List[str] = Field(default_factory=list)
     protocol: str = "openai"
     set_as_default: bool = False
@@ -392,6 +393,20 @@ class GPUBurstBody(BaseModel):
     hourly_rate_usd: float = 0.50
 
 
+
+
+class ModeOverrideBody(BaseModel):
+    mode: str
+    provider: str
+    model: str
+
+
+class AgentFromChatBody(BaseModel):
+    description: str
+    provider: Optional[str] = None
+    model: Optional[str] = None
+
+
 class PlatformRuntime:
     """Holds all initialized live subsystems for a single Unified Agent Platform instance."""
 
@@ -500,6 +515,10 @@ def create_app(
         system_static = "You are Unified Agent Platform, a concise, accurate, local-first AI assistant."
         prov = body.provider
         model = body.model
+        if body.mode and not model:
+            resolved = rt.provider_store.resolve_mode_route(body.mode)
+            prov = prov or resolved['provider']
+            model = model or resolved['model']
         if body.agent_id:
             agt = rt.agent_studio.get_agent(body.agent_id)
             if not agt:
@@ -538,6 +557,8 @@ def create_app(
                 "usd_cost": res.usd_cost,
                 "saved_usd": res.saved_usd,
                 "pii_redacted_count": res.pii_redacted_count,
+                "tokens_saved_est": res.tokens_saved_est,
+                "token_reduction_pct": res.token_reduction_pct,
                 "failover_attempts": res.failover_attempts,
             }
         except BudgetExceededError as exc:
@@ -1107,5 +1128,40 @@ def create_app(
     @app.get("/api/compute/jobs")
     def compute_jobs() -> Dict[str, Any]:
         return {"jobs": rt.remote_compute.list_jobs()}
+
+    # v1.1: Live Model Auto-Discovery, 4-Mode Router & Chat-to-Agent / n8n-Code Views
+    @app.get("/api/providers/{name}/models")
+    async def discover_provider_models(name: str) -> Dict[str, Any]:
+        try:
+            return await rt.provider_store.discover_models(name)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.get("/api/modes/resolve")
+    def resolve_mode(mode: str = "normal") -> Dict[str, Any]:
+        return {"mode": mode, **rt.provider_store.resolve_mode_route(mode), "overrides": rt.provider_store.get_mode_overrides()}
+
+    @app.post("/api/modes/override")
+    def set_mode_override(body: ModeOverrideBody) -> Dict[str, Any]:
+        try:
+            return rt.provider_store.set_mode_override(body.mode, body.provider, body.model)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.post("/api/agents/build-from-chat")
+    def build_agent_from_chat(body: AgentFromChatBody) -> Dict[str, Any]:
+        route = rt.provider_store.resolve_mode_route("normal")
+        return rt.agent_studio.build_agent_from_prompt(
+            body.description,
+            provider=body.provider or route["provider"],
+            model=body.model or route["model"],
+        )
+
+    @app.get("/api/agents/{agent_id}/views")
+    def get_agent_views(agent_id: str) -> Dict[str, Any]:
+        try:
+            return rt.agent_studio.get_agent_views(agent_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
 
     return app

@@ -12,6 +12,8 @@ import httpx
 
 from uap.core.config import ProviderSpec, Settings
 from uap.core.storage import LocalDatabase, utc_now_iso
+from uap.router.provider_store import normalize_gemini_model
+from uap.router.token_optimizer import optimize_messages_for_tokens
 from uap.security.airlock import AirlockSession, assert_egress_safe
 
 
@@ -101,6 +103,8 @@ class ChatResult:
     usd_cost: float
     saved_usd: float
     pii_redacted_count: int
+    tokens_saved_est: int = 0
+    token_reduction_pct: float = 0.0
     failover_attempts: List[str] = field(default_factory=list)
 
 
@@ -223,8 +227,9 @@ class BYOKRouter:
         tid = task_id or f"task_{uuid.uuid4().hex[:10]}"
         self._check_budget(tid)
 
-        # 1. Deterministic Cache-Prefix Alignment
-        aligned = align_cache_prefix(system_static, memory_context, messages, dynamic_tail)
+        # 1. Deterministic Cache-Prefix Alignment + Smart Token Optimizer
+        aligned_raw = align_cache_prefix(system_static, memory_context, messages, dynamic_tail)
+        aligned, opt_stats = optimize_messages_for_tokens(aligned_raw)
 
         # 2. Local PII & Secret Airlock (scrub before outbound HTTP)
         airlock = AirlockSession()
@@ -287,6 +292,8 @@ class BYOKRouter:
                             usd_cost=usd_cost,
                             saved_usd=saved_usd,
                             pii_redacted_count=airlock.redacted_count,
+                            tokens_saved_est=opt_stats['tokens_saved'],
+                            token_reduction_pct=opt_stats['reduction_pct'],
                             failover_attempts=attempts,
                         )
                     except httpx.HTTPStatusError as exc:
@@ -363,8 +370,9 @@ class BYOKRouter:
             body = {"contents": contents}
             if sys_msgs:
                 body["system_instruction"] = {"parts": [{"text": "\n\n".join(sys_msgs)}]}
+            clean_gemini_model = normalize_gemini_model(model)
             resp = await client.post(
-                f"{base_url}/models/{model}:generateContent",
+                f"{base_url}/models/{clean_gemini_model}:generateContent",
                 params={"key": api_key},
                 headers={"content-type": "application/json"},
                 json=body,
