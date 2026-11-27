@@ -22,6 +22,8 @@ from uap.browser.cdp_adapter import BrowserAutomationController
 from uap.catalog.builtin_catalog import BuiltinToolCatalog
 from uap.packaging.agentpack import AgentPackManager
 from uap.resilience.offline_outbox import OfflineResilienceManager
+from uap.advanced.futuristic import FuturisticSuite
+from uap.compute.remote_manager import RemoteComputeManager
 from uap.connectors.hub import ConnectorsHub
 from uap.core.config import Settings
 from uap.core.hardware import HardwareGovernor
@@ -326,6 +328,70 @@ class BrowserHandoffBody(BaseModel):
     challenge_type: str = "cloudflare_turnstile"
 
 
+
+
+# Phase 5 Request Schemas
+class TimeMachineRecordBody(BaseModel):
+    app_name: str
+    action: str
+    payload: Dict[str, Any] = Field(default_factory=dict)
+    compensating_rollback: Dict[str, Any] = Field(default_factory=dict)
+    delay_seconds: int = 60
+
+
+class TwinRuleBody(BaseModel):
+    category: str = "general"
+    rule_text: str
+
+
+class MicroAppBody(BaseModel):
+    template: str
+    title: str = "Mini App"
+    config: Dict[str, Any] = Field(default_factory=dict)
+
+
+class CapsuleCreateBody(BaseModel):
+    name: str
+    excerpts: List[str]
+    expires_hours: int = 24
+    max_chars_per_reply: int = 280
+
+
+class CapsuleQueryBody(BaseModel):
+    question: str
+
+
+class ImmunizerValidateBody(BaseModel):
+    skill_id: str
+    patch: Dict[str, Any]
+
+
+class ExoPeerBody(BaseModel):
+    device_name: str
+    ram_gb: float
+    vram_gb: float = 0.0
+    transport: str = "lan_wifi"
+
+
+class ExoDispatchBody(BaseModel):
+    required_vram_gb: float = 0.0
+
+
+class KaggleJobBody(BaseModel):
+    username: str
+    slug: str
+    script_filename: str = "run_job.py"
+    enable_gpu: bool = False
+    weekly_gpu_hours_used: float = 0.0
+
+
+class GPUBurstBody(BaseModel):
+    provider: str = "modal"
+    gpu_type: str = "H100"
+    max_minutes: int = 15
+    hourly_rate_usd: float = 0.50
+
+
 class PlatformRuntime:
     """Holds all initialized live subsystems for a single Unified Agent Platform instance."""
 
@@ -352,6 +418,8 @@ class PlatformRuntime:
         self.agentpack = AgentPackManager(self.db, self.workflows)
         self.offline = OfflineResilienceManager(self.db)
         self.browser = BrowserAutomationController(self.db)
+        self.futuristic = FuturisticSuite(self.db)
+        self.remote_compute = RemoteComputeManager(self.db)
 
 
 def create_app(
@@ -951,5 +1019,93 @@ def create_app(
             return rt.browser.resume_after_human_handoff(session_id)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
+
+    # Phase 5: Advanced / Futuristic Capabilities & Optional Remote Compute
+    @app.post("/api/advanced/time-machine/record")
+    def tm_record(body: TimeMachineRecordBody) -> Dict[str, Any]:
+        return rt.futuristic.record_action(
+            body.app_name, body.action, body.payload, body.compensating_rollback, delay_seconds=body.delay_seconds
+        )
+
+    @app.post("/api/advanced/time-machine/{action_id}/rewind")
+    def tm_rewind(action_id: str) -> Dict[str, Any]:
+        try:
+            return rt.futuristic.rewind_slider(action_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.get("/api/advanced/twin/rules")
+    def twin_list() -> Dict[str, Any]:
+        return {"rules": rt.futuristic.list_style_rules()}
+
+    @app.post("/api/advanced/twin/rules")
+    def twin_learn(body: TwinRuleBody) -> Dict[str, Any]:
+        try:
+            return rt.futuristic.learn_style_rule(body.category, body.rule_text)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
+
+    @app.delete("/api/advanced/twin/rules/{rule_id}")
+    def twin_delete(rule_id: str) -> Dict[str, Any]:
+        return rt.futuristic.delete_style_rule(rule_id)
+
+    @app.post("/api/advanced/micro-app")
+    def micro_app_create(body: MicroAppBody) -> Dict[str, Any]:
+        try:
+            return rt.futuristic.synthesize_micro_app(body.template, body.title, body.config)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.post("/api/advanced/capsules")
+    def capsule_create(body: CapsuleCreateBody) -> Dict[str, Any]:
+        return rt.futuristic.create_vault_capsule(
+            body.name, body.excerpts, expires_hours=body.expires_hours, max_chars_per_reply=body.max_chars_per_reply
+        )
+
+    @app.post("/api/advanced/capsules/{capsule_id}/query")
+    def capsule_query(capsule_id: str, body: CapsuleQueryBody) -> Dict[str, Any]:
+        try:
+            return rt.futuristic.query_vault_capsule(capsule_id, body.question)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
+
+    @app.post("/api/advanced/immunizer/validate")
+    def immunizer_validate(body: ImmunizerValidateBody) -> Dict[str, Any]:
+        try:
+            return rt.futuristic.validate_immunizer_patch(body.skill_id, body.patch)
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
+
+    @app.post("/api/advanced/exo/peers")
+    def exo_register(body: ExoPeerBody) -> Dict[str, Any]:
+        return rt.futuristic.register_exo_peer(body.device_name, body.ram_gb, body.vram_gb, body.transport)
+
+    @app.post("/api/advanced/exo/dispatch")
+    def exo_dispatch(body: ExoDispatchBody) -> Dict[str, Any]:
+        return rt.futuristic.dispatch_exo_task(required_vram_gb=body.required_vram_gb)
+
+    @app.post("/api/compute/kaggle")
+    def compute_kaggle(body: KaggleJobBody) -> Dict[str, Any]:
+        try:
+            return rt.remote_compute.prepare_kaggle_job(
+                body.username, body.slug, body.script_filename, body.enable_gpu, body.weekly_gpu_hours_used
+            )
+        except RuntimeError as exc:
+            raise HTTPException(status_code=429, detail=str(exc))
+
+    @app.post("/api/compute/gpu-burst")
+    def compute_burst(body: GPUBurstBody) -> Dict[str, Any]:
+        try:
+            return rt.remote_compute.plan_cloud_gpu_burst(
+                body.provider, body.gpu_type, body.max_minutes, body.hourly_rate_usd
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.get("/api/compute/jobs")
+    def compute_jobs() -> Dict[str, Any]:
+        return {"jobs": rt.remote_compute.list_jobs()}
 
     return app
