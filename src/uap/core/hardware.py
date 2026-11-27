@@ -5,10 +5,14 @@ from __future__ import annotations
 import ctypes
 import os
 import platform
-import resource
 import subprocess
 from dataclasses import dataclass, asdict
 from typing import Dict, Any
+
+try:
+    import resource
+except ImportError:
+    resource = None  # type: ignore[assignment]
 
 
 @dataclass
@@ -76,6 +80,7 @@ def _read_memory_mb() -> tuple[float, float]:
 
 
 def _read_process_rss_mb() -> float:
+    """Return current process resident set size (RSS) in megabytes."""
     try:
         if os.path.exists("/proc/self/status"):
             with open("/proc/self/status", "r", encoding="utf-8") as fh:
@@ -83,13 +88,47 @@ def _read_process_rss_mb() -> float:
                     if line.startswith("VmRSS:"):
                         kb = int(line.split()[1])
                         return round(kb / 1024.0, 2)
-        usage = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-        # Linux reports KB; macOS reports bytes
-        if platform.system().lower() == "darwin":
-            return round(usage / (1024 * 1024), 2)
-        return round(usage / 1024.0, 2)
+        if platform.system().lower() == "windows":
+            class PROCESS_MEMORY_COUNTERS(ctypes.Structure):
+                _fields_ = [
+                    ("cb", ctypes.c_ulong),
+                    ("PageFaultCount", ctypes.c_ulong),
+                    ("PeakWorkingSetSize", ctypes.c_size_t),
+                    ("WorkingSetSize", ctypes.c_size_t),
+                    ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                    ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                    ("PagefileUsage", ctypes.c_size_t),
+                    ("PeakPagefileUsage", ctypes.c_size_t),
+                ]
+
+            counters = PROCESS_MEMORY_COUNTERS()
+            counters.cb = ctypes.sizeof(PROCESS_MEMORY_COUNTERS)
+            kernel32 = ctypes.windll.kernel32
+            kernel32.GetCurrentProcess.restype = ctypes.c_void_p
+            handle = kernel32.GetCurrentProcess()
+            get_mem_info = getattr(kernel32, "K32GetProcessMemoryInfo", None)
+            if get_mem_info is None:
+                get_mem_info = ctypes.windll.psapi.GetProcessMemoryInfo
+            get_mem_info.argtypes = [
+                ctypes.c_void_p,
+                ctypes.POINTER(PROCESS_MEMORY_COUNTERS),
+                ctypes.c_ulong,
+            ]
+            get_mem_info.restype = ctypes.c_int
+            if get_mem_info(handle, ctypes.byref(counters), counters.cb):
+                return round(counters.WorkingSetSize / (1024 * 1024), 2)
+            return 0.0
+        if resource is not None:
+            usage = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+            # Linux reports KB; macOS reports bytes
+            if platform.system().lower() == "darwin":
+                return round(usage / (1024 * 1024), 2)
+            return round(usage / 1024.0, 2)
     except Exception:
         return 0.0
+    return 0.0
 
 
 class HardwareGovernor:
