@@ -248,6 +248,37 @@ class LocalDatabase:
                     next_review_at TEXT NOT NULL,
                     created_at TEXT NOT NULL
                 );
+
+                -- Phase 4: Offline Outbox, Regression Tests & Browser Ghost-Hands Sessions
+                CREATE TABLE IF NOT EXISTS offline_outbox (
+                    id TEXT PRIMARY KEY,
+                    task_type TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'queued',
+                    reason TEXT NOT NULL DEFAULT '',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS regression_tests (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    workflow_id TEXT NOT NULL,
+                    inputs_json TEXT NOT NULL,
+                    expected_status TEXT NOT NULL DEFAULT 'succeeded',
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS browser_sessions (
+                    id TEXT PRIMARY KEY,
+                    engine TEXT NOT NULL,
+                    url TEXT NOT NULL,
+                    mode TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    state_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
                 """
             )
             self._conn.commit()
