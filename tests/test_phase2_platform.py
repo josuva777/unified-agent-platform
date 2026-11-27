@@ -258,8 +258,8 @@ def test_redesigned_studio_ui_v02_and_interactive_graph_note_viewer(tmp_path: Pa
     client = _make_phase2_client(tmp_path)
     html = client.get("/").text
     assert "vault-canvas" in html
-    assert "Providers & API Keys Manager" in html
-    assert "Custom Multi-Agent Builder" in html
+    assert "Universal API Keys Hub" in html
+    assert "Agent Virtual Office" in html
     assert "Top 15 Verified 1-Click MCP Presets" in html
 
     graph = client.get("/api/memory/graph").json()
