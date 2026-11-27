@@ -3,244 +3,551 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Unified Agent Platform — Studio</title>
+  <title>Unified Agent Platform — Studio v0.2</title>
   <style>
     :root {
-      --bg: #0B1020;
-      --panel: #131B31;
-      --border: #243052;
-      --text: #EEF2FF;
-      --muted: #93A1C6;
+      --bg: #070B14;
+      --bg-elev: #0D1426;
+      --card: rgba(16, 24, 45, 0.85);
+      --border: rgba(120, 145, 210, 0.18);
+      --border-hi: rgba(102, 227, 208, 0.45);
+      --text: #F1F5FF;
+      --muted: #8FA0C7;
       --mint: #66E3D0;
       --violet: #8B7CFF;
       --amber: #FFCB70;
+      --sky: #58B4FF;
       --danger: #FF6B7A;
+      --radius: 14px;
     }
     * { box-sizing: border-box; }
     body {
-      margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
-      background: var(--bg); color: var(--text); display: flex; min-height: 100vh;
+      margin: 0; font-family: Inter, system-ui, -apple-system, Segoe UI, sans-serif;
+      background: radial-gradient(circle at 12% 0%, #131E3A 0%, var(--bg) 52%);
+      color: var(--text); display: flex; min-height: 100vh; overflow-x: hidden;
     }
     aside {
-      width: 240px; background: #0E1528; border-right: 1px solid var(--border);
-      padding: 20px 14px; display: flex; flex-direction: column; gap: 8px;
+      width: 264px; background: rgba(9, 14, 27, 0.94); border-right: 1px solid var(--border);
+      padding: 20px 14px; display: flex; flex-direction: column; gap: 6px; flex-shrink: 0;
     }
-    .brand { font-weight: 700; font-size: 16px; color: var(--mint); margin-bottom: 12px; letter-spacing: 0.3px; }
-    .brand span { display: block; font-size: 11px; color: var(--muted); font-weight: 400; margin-top: 2px; }
+    .logo-row { display: flex; align-items: center; gap: 10px; padding: 4px 8px 14px; }
+    .logo-orb {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--mint), var(--violet));
+      display: grid; place-items: center; font-weight: 800; color: #06101D; font-size: 15px;
+      box-shadow: 0 0 22px rgba(102, 227, 208, 0.25);
+    }
+    .logo-title { font-weight: 700; font-size: 14px; letter-spacing: 0.2px; }
+    .logo-sub { font-size: 11px; color: var(--muted); }
+    .persona-bar {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 4px 4px 12px;
+      background: #0A1020; padding: 6px; border-radius: 10px; border: 1px solid var(--border);
+    }
+    .persona-btn {
+      border: 1px solid transparent; background: transparent; color: var(--muted);
+      font-size: 11px; padding: 6px 4px; border-radius: 7px; cursor: pointer; font-weight: 600;
+    }
+    .persona-btn.active { background: rgba(102, 227, 208, 0.14); color: var(--mint); border-color: var(--border-hi); }
+    .nav-group { font-size: 10px; text-transform: uppercase; letter-spacing: 1px; color: #5D6E96; padding: 10px 10px 4px; }
     .nav-btn {
+      display: flex; align-items: center; justify-content: space-between;
       background: transparent; border: 1px solid transparent; color: var(--muted);
-      text-align: left; padding: 10px 12px; border-radius: 8px; cursor: pointer; font-size: 14px;
+      padding: 10px 12px; border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 500;
+      transition: all 0.15s ease;
     }
-    .nav-btn.active, .nav-btn:hover { background: var(--panel); color: var(--text); border-color: var(--border); }
-    .nav-btn.active { border-left: 3px solid var(--mint); color: var(--mint); }
-    main { flex: 1; padding: 24px 28px; overflow-y: auto; }
+    .nav-btn:hover { background: rgba(255,255,255,0.03); color: var(--text); }
+    .nav-btn.active {
+      background: linear-gradient(90deg, rgba(102,227,208,0.14), rgba(139,124,255,0.08));
+      color: var(--mint); border-color: var(--border-hi);
+    }
+    .badge {
+      font-size: 10px; padding: 2px 7px; border-radius: 999px;
+      background: rgba(255,255,255,0.06); color: var(--muted);
+    }
+    main { flex: 1; padding: 20px 28px 36px; overflow-y: auto; max-width: 1440px; }
     .topbar {
-      display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
-      margin-bottom: 20px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
+      display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center;
+      margin-bottom: 22px; padding: 12px 16px; border-radius: var(--radius);
+      background: var(--card); border: 1px solid var(--border); backdrop-filter: blur(12px);
     }
+    .pill-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .pill {
-      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
-      border-radius: 999px; font-size: 12px; background: var(--panel); border: 1px solid var(--border);
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px;
+      border-radius: 999px; font-size: 12px; font-weight: 500;
+      background: rgba(255,255,255,0.04); border: 1px solid var(--border);
     }
-    .pill.mint { color: var(--mint); border-color: rgba(102,227,208,0.4); }
-    .pill.amber { color: var(--amber); border-color: rgba(255,203,112,0.4); }
-    .tab { display: none; }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--mint); }
+    .dot.amber { background: var(--amber); }
+    .dot.danger { background: var(--danger); }
+    .tab { display: none; animation: fadeIn 0.18s ease; }
     .tab.active { display: block; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-bottom: 18px; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    .header-row { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 16px; gap: 12px; flex-wrap: wrap; }
+    h1 { margin: 0; font-size: 22px; font-weight: 700; }
+    .subtitle { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
     .card {
-      background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 16px;
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 18px; backdrop-filter: blur(10px);
     }
-    h2 { margin: 0 0 12px; font-size: 18px; }
-    h3 { margin: 0 0 10px; font-size: 14px; color: var(--mint); }
-    label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+    .card h3 { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--text); display: flex; justify-content: space-between; align-items: center; }
+    label { display: block; font-size: 11px; color: var(--muted); margin: 10px 0 4px; font-weight: 600; letter-spacing: 0.3px; }
     input, select, textarea {
-      width: 100%; background: #0B1020; border: 1px solid var(--border); color: var(--text);
-      border-radius: 8px; padding: 9px 10px; font-family: inherit; font-size: 13px;
+      width: 100%; background: #080D1A; border: 1px solid var(--border); color: var(--text);
+      border-radius: 9px; padding: 9px 11px; font-family: inherit; font-size: 13px; outline: none;
     }
-    textarea { min-height: 90px; resize: vertical; }
-    button.primary {
-      background: var(--mint); color: #08121E; border: none; border-radius: 8px;
-      padding: 9px 14px; font-weight: 600; cursor: pointer; margin-top: 10px;
+    input:focus, select:focus, textarea:focus { border-color: var(--mint); }
+    textarea { min-height: 82px; resize: vertical; }
+    .btn {
+      border: none; border-radius: 9px; padding: 9px 14px; font-size: 12.5px; font-weight: 600;
+      cursor: pointer; transition: transform 0.1s ease, opacity 0.15s ease;
     }
-    button.secondary {
-      background: var(--violet); color: #0B1020; border: none; border-radius: 8px;
-      padding: 7px 12px; font-weight: 600; cursor: pointer; margin-top: 8px;
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: linear-gradient(135deg, var(--mint), #4AD6C1); color: #05121B; }
+    .btn-violet { background: linear-gradient(135deg, var(--violet), #6C5CE7); color: #fff; }
+    .btn-ghost { background: rgba(255,255,255,0.06); color: var(--text); border: 1px solid var(--border); }
+    .btn-danger { background: rgba(255,107,122,0.18); color: var(--danger); border: 1px solid rgba(255,107,122,0.4); }
+    .btn-sm { padding: 6px 10px; font-size: 11.5px; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    /* Chat Thread */
+    .chat-box {
+      height: 360px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+      padding: 14px; background: #070B14; border: 1px solid var(--border); border-radius: 12px; margin-bottom: 12px;
     }
-    button.danger {
-      background: var(--danger); color: #0B1020; border: none; border-radius: 8px;
-      padding: 6px 10px; font-weight: 600; cursor: pointer;
+    .msg { max-width: 82%; padding: 11px 14px; border-radius: 12px; font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; }
+    .msg.user { align-self: flex-end; background: linear-gradient(135deg, rgba(102,227,208,0.22), rgba(88,180,255,0.18)); border: 1px solid var(--border-hi); }
+    .msg.assistant { align-self: flex-start; background: #111A30; border: 1px solid var(--border); }
+    .msg-meta { font-size: 10.5px; color: var(--muted); margin-top: 6px; display: flex; gap: 10px; flex-wrap: wrap; }
+    /* Interactive Obsidian Graph */
+    .graph-wrap { position: relative; height: 420px; background: #050811; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+    #vault-canvas { width: 100%; height: 100%; display: block; cursor: grab; }
+    #vault-canvas:active { cursor: grabbing; }
+    .graph-legend {
+      position: absolute; bottom: 10px; left: 12px; display: flex; gap: 10px; font-size: 11px;
+      background: rgba(7,11,20,0.85); padding: 6px 10px; border-radius: 8px; border: 1px solid var(--border);
     }
-    pre {
-      background: #080C18; border: 1px solid var(--border); border-radius: 8px;
-      padding: 12px; overflow-x: auto; font-size: 12px; color: #D7E3FF; white-space: pre-wrap;
+    .item-card {
+      background: #0A1021; border: 1px solid var(--border); border-radius: 11px;
+      padding: 13px; margin-bottom: 10px;
     }
-    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-    .metric { font-size: 24px; font-weight: 700; color: var(--mint); }
-    .sub { font-size: 12px; color: var(--muted); }
+    .item-card:hover { border-color: rgba(139,124,255,0.45); }
+    .tag { display: inline-block; font-size: 10.5px; padding: 2px 8px; border-radius: 999px; background: rgba(139,124,255,0.16); color: #C5BCFF; }
+    .tag.mint { background: rgba(102,227,208,0.15); color: var(--mint); }
+    .tag.amber { background: rgba(255,203,112,0.15); color: var(--amber); }
+    .tag.danger { background: rgba(255,107,122,0.15); color: var(--danger); }
+    .bar-track { height: 8px; background: #080D1A; border-radius: 999px; overflow: hidden; border: 1px solid var(--border); margin: 8px 0; }
+    .bar-fill { height: 100%; background: linear-gradient(90deg, var(--mint), var(--violet)); width: 10%; transition: width 0.3s ease; }
+    .code-box {
+      background: #060913; border: 1px solid var(--border); border-radius: 9px; padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #C9D8FF;
+      white-space: pre-wrap; max-height: 240px; overflow-y: auto;
+    }
+    .toast {
+      position: fixed; bottom: 18px; right: 20px; background: #101A33; border: 1px solid var(--mint);
+      color: var(--text); padding: 10px 16px; border-radius: 10px; font-size: 12.5px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.45); display: none; z-index: 99;
+    }
   </style>
 </head>
 <body>
   <aside>
-    <div class="brand">Unified Agent Platform<span>Phase 1 Live Local Control Plane</span></div>
-    <button class="nav-btn active" onclick="showTab('chat', this)">BYOK Chat & Airlock</button>
-    <button class="nav-btn" onclick="showTab('memory', this)">Memory Vault & Graph</button>
-    <button class="nav-btn" onclick="showTab('workflows', this)">Frozen Workflows</button>
-    <button class="nav-btn" onclick="showTab('approvals', this)">Shadow Inbox & Gates</button>
+    <div class="logo-row">
+      <div class="logo-orb">U</div>
+      <div>
+        <div class="logo-title">Unified Agent</div>
+        <div class="logo-sub">Studio v0.2 • Local-First BYOK</div>
+      </div>
+    </div>
+
+    <div class="persona-bar" title="Switch Adaptive Persona Mode">
+      <button class="persona-btn active" onclick="setPersona('developer', this)">Developer</button>
+      <button class="persona-btn" onclick="setPersona('founder', this)">Founder</button>
+      <button class="persona-btn" onclick="setPersona('student', this)">Student</button>
+      <button class="persona-btn" onclick="setPersona('everyday', this)">Everyday</button>
+    </div>
+
+    <div class="nav-group">Workspace</div>
+    <button class="nav-btn active" onclick="showTab('chat', this)">Chat & Airlock <span class="badge" id="nav-provider-badge">BYOK</span></button>
+    <button class="nav-btn" onclick="showTab('vault', this)">Knowledge Graph & Vault <span class="badge" id="nav-nodes-badge">0</span></button>
+    <button class="nav-btn" onclick="showTab('agents', this)">Multi-Agent Studio <span class="badge" id="nav-agents-badge">0</span></button>
+
+    <div class="nav-group">Connect & Automate</div>
+    <button class="nav-btn" onclick="showTab('providers', this)">Providers & API Keys <span class="badge" id="nav-keys-badge">0</span></button>
+    <button class="nav-btn" onclick="showTab('connectors', this)">Live Connectors & MCP <span class="badge" id="nav-conn-badge">0</span></button>
+    <button class="nav-btn" onclick="showTab('workflows', this)">Frozen Workflows <span class="badge">$0</span></button>
+
+    <div class="nav-group">Control & Safety</div>
+    <button class="nav-btn" onclick="showTab('approvals', this)">Shadow Inbox & Gates <span class="badge" id="nav-apr-badge">0</span></button>
     <button class="nav-btn" onclick="showTab('hardware', this)">Hardware & Cost Cockpit</button>
   </aside>
 
   <main>
     <div class="topbar">
-      <div class="row">
-        <span class="pill mint" id="status-pill">Connecting...</span>
-        <span class="pill amber" id="shadow-pill">Shadow Mode: --</span>
-        <span class="pill" id="ram-pill">RAM: --</span>
+      <div class="pill-row">
+        <span class="pill"><span class="dot" id="health-dot"></span><span id="status-pill">Connecting...</span></span>
+        <span class="pill" id="persona-pill">Mode: Developer</span>
+        <span class="pill"><span class="dot amber"></span><span id="shadow-pill">Shadow: ON</span></span>
+        <span class="pill" id="ram-pill">RSS: -- MB</span>
       </div>
-      <div class="row">
+      <div class="pill-row">
         <span class="pill" id="spend-pill">Today: $0.0000</span>
       </div>
     </div>
 
-    <!-- TAB 1: BYOK CHAT -->
+    <!-- 1. CHAT & AIRLOCK -->
     <section id="tab-chat" class="tab active">
-      <h2>Smart BYOK Chat (OpenRouter / OmniRouter / Multi-Provider)</h2>
-      <div class="grid">
-        <div class="card">
-          <h3>Send Prompt via BYOK Router</h3>
-          <label>Provider</label>
-          <select id="chat-provider"></select>
-          <label>Model (optional override)</label>
-          <input id="chat-model" placeholder="e.g. meta-llama/llama-3.3-70b-instruct:free" />
-          <label>Optional Vault Search Query (auto-injects grounded memory)</label>
-          <input id="chat-mem-q" placeholder="e.g. architecture" />
-          <label>Message</label>
-          <textarea id="chat-message" placeholder="Ask anything. PII/secrets are scrubbed locally before leaving your machine."></textarea>
-          <button class="primary" onclick="sendChat()">Send via BYOK Router</button>
+      <div class="header-row">
+        <div>
+          <h1>BYOK Chat Studio</h1>
+          <p class="subtitle" id="persona-hint">Developer Mode: Route across OpenRouter, OmniRouter, custom agents, and grounded vault memory with local PII Airlock.</p>
         </div>
-        <div class="card">
-          <h3>Local PII & Secret Airlock Inspector</h3>
-          <label>Test Text (emails, sk- keys, SSNs, private IPs)</label>
-          <textarea id="airlock-input">Contact alice@example.com with key sk-or-v1-example_demo_key_12345 on 192.168.1.42</textarea>
-          <button class="secondary" onclick="runAirlockTest()">Test Local Scrub & Restore</button>
-          <pre id="airlock-output">Click "Test Local Scrub & Restore" to verify live redaction.</pre>
+        <div class="row">
+          <button class="btn btn-ghost btn-sm" onclick="showTab('providers')">+ Add API Key</button>
+          <button class="btn btn-ghost btn-sm" onclick="clearChat()">Clear Thread</button>
         </div>
       </div>
-      <div class="card">
-        <h3>Live Response & Telemetry</h3>
-        <pre id="chat-output">Ready. Configure OPENROUTER_API_KEY (or any provider) in .env to run live completions.</pre>
+
+      <div class="grid-2" style="grid-template-columns: 2fr 1fr;">
+        <div class="card">
+          <div class="row" style="margin-bottom:10px;">
+            <select id="chat-agent" style="max-width:190px;"><option value="">Default Assistant</option></select>
+            <select id="chat-provider" style="max-width:190px;"></select>
+            <input id="chat-model" placeholder="Model override (optional)" style="max-width:230px;" />
+            <input id="chat-mem-q" placeholder="Vault memory query (optional)" style="max-width:210px;" />
+          </div>
+          <div class="chat-box" id="chat-thread">
+            <div class="msg assistant">Welcome to Unified Agent Studio v0.2. Add your OpenRouter, OmniRouter, or Free LLM API key in "Providers & API Keys" (zero .env editing needed), then chat here with automatic local PII redaction and cost tracking.</div>
+          </div>
+          <div class="row">
+            <input id="chat-message" placeholder="Ask anything... (Enter to send)" onkeydown="if(event.key==='Enter') sendChat()" style="flex:1;" />
+            <button class="btn btn-primary" onclick="sendChat()">Send</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3>Local PII & Secret Airlock <span class="tag mint">Active</span></h3>
+          <p class="subtitle" style="margin-bottom:8px;">Test how emails, API keys, and internal IPs are scrubbed locally before leaving your machine.</p>
+          <textarea id="airlock-input">Email alice@example.com with key sk-or-v1-example_demo_key_12345 on 192.168.1.42</textarea>
+          <button class="btn btn-violet btn-sm" style="margin-top:8px;" onclick="runAirlockTest()">Run Local Scrub & Restore</button>
+          <div id="airlock-result" class="code-box" style="margin-top:10px;">Click above to inspect live redaction tokens.</div>
+        </div>
       </div>
     </section>
 
-    <!-- TAB 2: MEMORY VAULT -->
-    <section id="tab-memory" class="tab">
-      <h2>Dual-Hemisphere Obsidian-Compatible Memory (.vault/)</h2>
-      <div class="grid">
+    <!-- 2. INTERACTIVE OBSIDIAN-STYLE KNOWLEDGE GRAPH & VAULT -->
+    <section id="tab-vault" class="tab">
+      <div class="header-row">
+        <div>
+          <h1>Knowledge Graph & Dual-Hemisphere Vault</h1>
+          <p class="subtitle">Drag nodes to explore [[wikilinks]]. Click any node to read its Markdown content. Agents can only write to agent/inbox/.</p>
+        </div>
+        <div class="row">
+          <button class="btn btn-ghost btn-sm" onclick="loadGraph()">Refresh Graph</button>
+          <button class="btn btn-ghost btn-sm" onclick="loadHistory()">Git History</button>
+        </div>
+      </div>
+
+      <div class="grid-2" style="grid-template-columns: 1.6fr 1fr; margin-bottom:16px;">
+        <div class="card" style="padding:12px;">
+          <div class="graph-wrap">
+            <canvas id="vault-canvas"></canvas>
+            <div class="graph-legend">
+              <span><span class="dot" style="display:inline-block;background:#66E3D0;"></span> Core</span>
+              <span><span class="dot" style="display:inline-block;background:#8B7CFF;"></span> Human</span>
+              <span><span class="dot" style="display:inline-block;background:#FFCB70;"></span> Agent Inbox</span>
+              <span><span class="dot" style="display:inline-block;background:#58B4FF;"></span> Mounted</span>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <h3 id="note-viewer-title">Click a Graph Node to Inspect Note</h3>
+          <div id="note-viewer-meta" class="row" style="margin-bottom:8px;"></div>
+          <div id="note-viewer-body" class="code-box" style="min-height:280px;">Select any circle in the interactive graph on the left to view its live Markdown, hemisphere, and bi-temporal scope.</div>
+        </div>
+      </div>
+
+      <div class="grid-3">
         <div class="card">
           <h3>FTS5 Instant Search</h3>
-          <label>Query</label>
-          <input id="mem-search-q" placeholder="Search MEMORY.md, human/, agent/inbox/, mounted folders..." />
-          <button class="primary" onclick="searchMemory()">Search Vault</button>
-          <pre id="mem-search-out">Enter a query to search SQLite FTS5.</pre>
+          <div class="row">
+            <input id="mem-search-q" placeholder="Search notes & mounted vaults..." style="flex:1;" onkeydown="if(event.key==='Enter') searchMemory()" />
+            <button class="btn btn-primary btn-sm" onclick="searchMemory()">Search</button>
+          </div>
+          <div id="mem-search-list" style="margin-top:10px;"></div>
         </div>
         <div class="card">
           <h3>Propose Agent Memory (agent/inbox/)</h3>
-          <label>Title</label>
-          <input id="prop-title" placeholder="e.g. Billing Provider Decision" />
-          <label>Scope</label>
-          <select id="prop-scope">
+          <input id="prop-title" placeholder="Note title (e.g. Deploy Checklist)" />
+          <select id="prop-scope" style="margin-top:6px;">
             <option value="PROJECT_SCOPED">PROJECT_SCOPED</option>
             <option value="GLOBAL_USER">GLOBAL_USER</option>
             <option value="SESSION_ONLY">SESSION_ONLY (ephemeral)</option>
           </select>
-          <label>Content (supports [[wikilinks]])</label>
-          <textarea id="prop-content" placeholder="Switched billing to LemonSqueezy. Related: [[MEMORY]]"></textarea>
-          <button class="primary" onclick="proposeMemory()">Save Proposal & Git Commit</button>
-        </div>
-      </div>
-      <div class="grid">
-        <div class="card">
-          <h3>Git Memory Timeline & 1-Click Rollback</h3>
-          <button class="secondary" onclick="loadHistory()">Refresh Git History</button>
-          <pre id="mem-history-out">Loading...</pre>
+          <textarea id="prop-content" style="margin-top:6px;" placeholder="Use [[MEMORY]] or [[SOUL]] to link nodes..."></textarea>
+          <button class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="proposeMemory()">Commit Proposal</button>
         </div>
         <div class="card">
-          <h3>[[Wikilink]] Knowledge Graph</h3>
-          <button class="secondary" onclick="loadGraph()">Refresh Graph</button>
-          <pre id="mem-graph-out">Loading...</pre>
+          <h3>Git Rollback & External Folder Mount</h3>
+          <div class="row" style="margin-bottom:10px;">
+            <input id="mount-path" placeholder="Local Obsidian/Docs folder path" style="flex:1;" />
+            <input id="mount-label" placeholder="Label" style="width:90px;" />
+            <button class="btn btn-violet btn-sm" onclick="mountFolder()">Mount</button>
+          </div>
+          <div id="mem-history-list" style="max-height:190px; overflow-y:auto;"></div>
         </div>
       </div>
     </section>
 
-    <!-- TAB 3: WORKFLOWS -->
-    <section id="tab-workflows" class="tab">
-      <h2>Explore → Freeze → Self-Heal Deterministic Workflows ($0.00/run)</h2>
-      <div class="grid">
+    <!-- 3. CUSTOM MULTI-AGENT STUDIO -->
+    <section id="tab-agents" class="tab">
+      <div class="header-row">
+        <div>
+          <h1>Custom Multi-Agent Builder & Blackboard Teams</h1>
+          <p class="subtitle">Create your own specialized agents and run them as a team over a structured SQLite Shared Blackboard.</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
         <div class="card">
-          <h3>Create & Freeze Deterministic Workflow</h3>
-          <label>Workflow Name</label>
+          <h3>Create Custom Agent</h3>
+          <label>Agent Name</label>
+          <input id="agt-name" placeholder="e.g. DevOps Monitor, Study Coach, Bug Fixer" />
+          <label>Role</label>
+          <input id="agt-role" placeholder="e.g. Inspects CI failures and proposes minimal patches" />
+          <div class="row">
+            <div style="flex:1;"><label>Provider</label><select id="agt-provider"></select></div>
+            <div style="flex:1;"><label>Model</label><input id="agt-model" value="openrouter/free" /></div>
+          </div>
+          <label>System Instructions</label>
+          <textarea id="agt-prompt" placeholder="Define how this agent thinks, formats output, and uses tools..."></textarea>
+          <button class="btn btn-primary" style="margin-top:10px;" onclick="createAgent()">Save Custom Agent</button>
+        </div>
+
+        <div class="card">
+          <h3>Your Custom Agents</h3>
+          <div id="agents-list"></div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top:16px;">
+        <div class="card">
+          <h3>Create Multi-Agent Team</h3>
+          <label>Team Name</label>
+          <input id="team-name" placeholder="e.g. Full-Stack Ship Crew" />
+          <label>Select Agents (click checkboxes)</label>
+          <div id="team-agent-checks" class="row" style="margin:6px 0;"></div>
+          <button class="btn btn-violet" style="margin-top:8px;" onclick="createTeam()">Create Team</button>
+        </div>
+        <div class="card">
+          <h3>Run Team on Shared Blackboard</h3>
+          <div id="teams-list"></div>
+          <label>Goal for Team</label>
+          <input id="team-goal" placeholder="e.g. Audit our latest release and draft changelog" />
+          <div id="team-run-out" class="code-box" style="margin-top:10px;">Run any team above to inspect structured Blackboard outputs.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. IN-UI PROVIDERS & API KEYS -->
+    <section id="tab-providers" class="tab">
+      <div class="header-row">
+        <div>
+          <h1>Providers & API Keys Manager</h1>
+          <p class="subtitle">Drop in your OpenRouter, OmniRouter, Free LLM API, Gemini, OpenAI, Anthropic, or custom Base URL & key right here—zero .env editing.</p>
+        </div>
+      </div>
+
+      <div class="grid-2" style="grid-template-columns: 1fr 1.4fr;">
+        <div class="card">
+          <h3>Add or Configure Provider</h3>
+          <label>Quick Preset</label>
+          <select id="prov-preset" onchange="applyProviderPreset()"></select>
+          <label>Provider ID</label>
+          <input id="prov-name" placeholder="e.g. openrouter, omnirouter, freellmapi" />
+          <label>Display Label</label>
+          <input id="prov-label" placeholder="e.g. OmniRouter Free Pool" />
+          <label>Base URL</label>
+          <input id="prov-url" placeholder="https://openrouter.ai/api/v1" />
+          <div class="row">
+            <div style="flex:1;"><label>Protocol</label>
+              <select id="prov-proto">
+                <option value="openai">OpenAI-Compatible (OpenRouter/OmniRouter/Groq/Ollama)</option>
+                <option value="gemini">Google Gemini</option>
+                <option value="anthropic">Anthropic Claude</option>
+              </select>
+            </div>
+            <div style="flex:1;"><label>Default Model</label><input id="prov-model" placeholder="openrouter/free" /></div>
+          </div>
+          <label>API Key(s) — comma-separate multiple keys for automatic 429 failover</label>
+          <input id="prov-keys" type="password" placeholder="Paste API key(s) here (saved locally in SQLite)" />
+          <label class="row" style="margin-top:10px; cursor:pointer;">
+            <input id="prov-default" type="checkbox" style="width:auto;" /> Set as Default Provider
+          </label>
+          <button class="btn btn-primary" style="margin-top:10px;" onclick="saveProvider()">Save Provider & Key</button>
+        </div>
+
+        <div class="card">
+          <h3>Configured Providers (Live Connection Test)</h3>
+          <div id="providers-cards"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. UNIVERSAL LIVE CONNECTORS & 1-CLICK MCP HUB -->
+    <section id="tab-connectors" class="tab">
+      <div class="header-row">
+        <div>
+          <h1>Universal Live Connectors & 1-Click MCP Hub</h1>
+          <p class="subtitle">Connect live Databases, GitHub CI/CD, Vercel/Server hosting, local folders, and any of the 15 verified MCP presets with Rug-Pull hash locking.</p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>Add Live Infrastructure / App Connector</h3>
+          <label>Connector Type</label>
+          <select id="conn-kind" onchange="updateConnPlaceholder()">
+            <option value="sqlite_db">Live SQLite Database (Schema + Read-Only SQL)</option>
+            <option value="github_repo">GitHub Repo & Actions CI Monitor</option>
+            <option value="vercel">Vercel Hosting & Deployments</option>
+            <option value="http_health">Frontend / Backend Server Health URL</option>
+            <option value="local_folder">Local Obsidian / App Folder Bridge</option>
+          </select>
+          <label>Name</label>
+          <input id="conn-name" placeholder="e.g. Production SQLite, My GitHub Repo, Vercel App" />
+          <label id="conn-target-label">Target Path / Repo / URL</label>
+          <input id="conn-target" placeholder="e.g. .uap_data/uap.db" />
+          <label>Optional Token / API Key (stored locally, never exposed)</label>
+          <input id="conn-secret" type="password" placeholder="Optional GitHub/Vercel/Bearer token" />
+          <button class="btn btn-primary" style="margin-top:10px;" onclick="createConnector()">Add Connector</button>
+        </div>
+
+        <div class="card">
+          <h3>Connected Live Resources</h3>
+          <div id="connectors-list"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px;">
+        <h3>Zero-Token Dynamic MCP Tool Router <span class="tag mint">Cuts 30k-Token MCP Bloat</span></h3>
+        <div class="row" style="margin-bottom:10px;">
+          <input id="mcp-route-q" placeholder="Type a task (e.g. 'check github actions and postgres schema') to see top matching tools..." style="flex:1;" />
+          <button class="btn btn-violet btn-sm" onclick="routeMcp()">Route Top Tools</button>
+        </div>
+        <div id="mcp-route-out" class="code-box" style="margin-bottom:14px;">Install presets below, then test zero-token local tool routing.</div>
+        <h3>Top 15 Verified 1-Click MCP Presets (SHA-256 Rug-Pull Locked)</h3>
+        <div id="mcp-presets-grid" class="grid-3"></div>
+      </div>
+    </section>
+
+    <!-- 6. FROZEN WORKFLOWS -->
+    <section id="tab-workflows" class="tab">
+      <div class="header-row">
+        <div>
+          <h1>Explore → Freeze → Self-Heal Workflows</h1>
+          <p class="subtitle">Compile repeatable tasks into $0.00-token deterministic runs with semantic assertions and Step-N Replay.</p>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Freeze New Deterministic Workflow</h3>
+          <label>Name</label>
           <input id="wf-name" value="Normalize & Count Words" />
           <label>Steps JSON</label>
           <textarea id="wf-steps">[{"name":"uppercase","type":"transform","config":{"operation":"upper","input":"{{text}}"}},{"name":"count","type":"transform","config":{"operation":"word_count","input":"{{step_0.result}}"}}]</textarea>
           <label>Semantic Assertions JSON</label>
           <textarea id="wf-assert">[{"type":"has_keys","keys":["count"]}]</textarea>
-          <button class="primary" onclick="createWorkflow()">Freeze Workflow ($0.00)</button>
+          <button class="btn btn-primary" style="margin-top:8px;" onclick="createWorkflow()">Freeze Workflow ($0.00)</button>
         </div>
         <div class="card">
-          <h3>Saved Workflows & Live Execution</h3>
-          <button class="secondary" onclick="loadWorkflows()">Refresh Workflows</button>
-          <div id="wf-list" style="margin-top:10px;"></div>
+          <h3>Saved Frozen Workflows</h3>
+          <div id="wf-list"></div>
+          <div id="wf-run-out" class="code-box" style="margin-top:10px;">Run any frozen workflow to inspect step traces.</div>
         </div>
-      </div>
-      <div class="card">
-        <h3>Execution Trace & Replay Time-Machine</h3>
-        <pre id="wf-run-out">Run a frozen workflow to inspect step traces and zero-token execution.</pre>
       </div>
     </section>
 
-    <!-- TAB 4: SHADOW INBOX & APPROVALS -->
+    <!-- 7. SHADOW INBOX & APPROVALS -->
     <section id="tab-approvals" class="tab">
-      <h2>Shadow Mode Inbox & SHA-256 Hash-Locked Approvals</h2>
-      <div class="card" style="margin-bottom:16px;">
+      <div class="header-row">
+        <div>
+          <h1>Shadow Mode Inbox & SHA-256 Hash-Locked Approvals</h1>
+          <p class="subtitle">Every write action is intercepted safely in Shadow Mode and bound to a SHA-256 hash so payloads can never be swapped.</p>
+        </div>
         <div class="row">
-          <button class="primary" onclick="toggleShadow(true)">Enable Shadow Mode</button>
-          <button class="secondary" onclick="toggleShadow(false)">Disable Shadow Mode</button>
-          <button class="secondary" onclick="submitSampleAction()">Queue Test Write Action</button>
-          <button class="secondary" onclick="loadApprovals()">Refresh Inbox</button>
+          <button class="btn btn-primary btn-sm" onclick="toggleShadow(true)">Shadow ON</button>
+          <button class="btn btn-ghost btn-sm" onclick="toggleShadow(false)">Shadow OFF</button>
+          <button class="btn btn-violet btn-sm" onclick="submitSampleAction()">Queue Test Action</button>
         </div>
       </div>
       <div id="approvals-list"></div>
     </section>
 
-    <!-- TAB 5: HARDWARE & COST -->
+    <!-- 8. HARDWARE & COST COCKPIT -->
     <section id="tab-hardware" class="tab">
-      <h2>Real-Time Hardware Governor & BYOK Cost Cockpit</h2>
-      <div class="grid">
+      <div class="header-row">
+        <div>
+          <h1>Real-Time Hardware Governor & Cost Cockpit</h1>
+          <p class="subtitle">Auto-scales across 4 GB laptops to 96 GB+ workstations using Safe Budget = Free RAM - 20% OS Buffer.</p>
+        </div>
+      </div>
+      <div class="grid-2">
         <div class="card">
-          <h3>Live RAM & Hardware Tier</h3>
-          <div class="metric" id="hw-rss">-- MB</div>
-          <div class="sub" id="hw-tier">Tier: --</div>
-          <label>Manual Max RAM Override (MB, 0 = Auto Safe Budget)</label>
-          <input id="hw-cap-input" type="number" value="0" />
-          <button class="primary" onclick="setRamCap()">Apply RAM Cap</button>
+          <h3>Live Memory & Elastic Tier</h3>
+          <div style="font-size:28px;font-weight:700;color:var(--mint);" id="hw-rss">-- MB RSS</div>
+          <div class="subtitle" id="hw-tier">Tier: --</div>
+          <div class="bar-track"><div class="bar-fill" id="hw-bar"></div></div>
+          <div class="subtitle" id="hw-budget-line">Safe Budget: -- MB</div>
+          <label>Manual Max RAM Override (MB, 0 = Auto)</label>
+          <div class="row">
+            <input id="hw-cap-input" type="number" value="0" style="max-width:160px;" />
+            <button class="btn btn-primary btn-sm" onclick="setRamCap()">Apply Cap</button>
+          </div>
         </div>
         <div class="card">
-          <h3>Live Hardware Telemetry</h3>
-          <pre id="hw-json">Loading...</pre>
-        </div>
-        <div class="card">
-          <h3>BYOK Spend & Budget Circuit Breaker</h3>
-          <pre id="spend-json">Loading...</pre>
+          <h3>BYOK Spend & Budget Circuit Breakers</h3>
+          <div style="font-size:28px;font-weight:700;color:var(--amber);" id="sp-usd">$0.0000</div>
+          <div class="subtitle" id="sp-saved">Cache Savings Today: $0.0000</div>
+          <div id="sp-details" class="code-box" style="margin-top:12px;">Loading...</div>
         </div>
       </div>
     </section>
   </main>
 
+  <div class="toast" id="toast"></div>
+
   <script>
+    const PERSONA_HINTS = {
+      developer: 'Developer Mode: Connect GitHub CI, live SQLite/Postgres DBs, Vercel hosting, custom coding agents, and MCP tools.',
+      founder: 'Founder Mode: Monitor business workflows, Shadow Inbox approvals, cost circuit breakers, and multi-agent ops teams.',
+      student: 'Student & Researcher Mode: Explore your Obsidian-compatible Knowledge Graph, mount lecture folders, and run grounded Q&A.',
+      everyday: 'Everyday Mode: Chat with free BYOK models, protect private PII locally, and automate daily tasks with $0 frozen workflows.'
+    };
+    let providerPresets = [];
+    let graphState = { nodes: [], edges: [], dragging: null, selected: null };
+
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.style.display = 'block';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => t.style.display = 'none', 3200);
+    }
+
+    function setPersona(p, btn) {
+      document.querySelectorAll('.persona-btn').forEach(b => b.classList.remove('active'));
+      if (btn) btn.classList.add('active');
+      document.getElementById('persona-pill').textContent = 'Mode: ' + p.charAt(0).toUpperCase() + p.slice(1);
+      document.getElementById('persona-hint').textContent = PERSONA_HINTS[p] || '';
+      toast('Switched to ' + p + ' persona');
+    }
+
     function showTab(name, btn) {
       document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
       document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
       document.getElementById('tab-' + name).classList.add('active');
       if (btn) btn.classList.add('active');
+      if (name === 'vault') setTimeout(() => loadGraph(), 60);
       refreshAll();
     }
 
@@ -253,180 +560,479 @@
 
     async function refreshAll() {
       try {
-        const [h, hw, sp, prov] = await Promise.all([
-          api('/api/health'), api('/api/hardware'), api('/api/spend'), api('/api/providers')
+        const [h, hw, sp, prov, agts, conns, aprs] = await Promise.all([
+          api('/api/health'), api('/api/hardware'), api('/api/spend'),
+          api('/api/providers'), api('/api/agents'), api('/api/connectors'), api('/api/approvals')
         ]);
         document.getElementById('status-pill').textContent = 'Core v' + h.version + ' Online';
-        document.getElementById('shadow-pill').textContent = 'Shadow Mode: ' + (h.shadow_mode ? 'ON' : 'OFF');
-        document.getElementById('ram-pill').textContent = 'Process RSS: ' + hw.process_rss_mb + ' MB / Safe Budget: ' + hw.effective_budget_mb + ' MB';
-        document.getElementById('spend-pill').textContent = 'Today: $' + sp.today_usd.toFixed(4) + ' (Saved $' + sp.today_saved_usd.toFixed(4) + ')';
+        document.getElementById('shadow-pill').textContent = 'Shadow: ' + (h.shadow_mode ? 'ON' : 'OFF');
+        document.getElementById('ram-pill').textContent = 'RSS: ' + hw.process_rss_mb + ' MB';
+        document.getElementById('spend-pill').textContent = 'Today: $' + sp.today_usd.toFixed(4);
+
+        const readyCount = prov.providers.filter(p => p.ready).length;
+        document.getElementById('nav-keys-badge').textContent = readyCount;
+        document.getElementById('nav-provider-badge').textContent = h.default_provider;
+        document.getElementById('nav-agents-badge').textContent = agts.agents.length;
+        document.getElementById('nav-conn-badge').textContent = conns.connectors.length;
+        document.getElementById('nav-apr-badge').textContent = aprs.items.filter(i => i.status === 'pending').length;
+
+        // Hardware Cockpit
         document.getElementById('hw-rss').textContent = hw.process_rss_mb + ' MB RSS';
-        document.getElementById('hw-tier').textContent = 'Tier: ' + hw.tier + ' | Max Parallel Agents: ' + hw.recommended_max_parallel_agents;
-        document.getElementById('hw-json').textContent = JSON.stringify(hw, null, 2);
-        document.getElementById('spend-json').textContent = JSON.stringify(sp, null, 2);
-        const sel = document.getElementById('chat-provider');
-        if (!sel.options.length) {
-          prov.providers.forEach(p => {
-            const opt = document.createElement('option');
-            opt.value = p.name;
-            opt.textContent = p.name + (p.ready ? ' (key ready)' : ' (no key in .env)');
-            if (p.name === prov.default_provider) opt.selected = true;
-            sel.appendChild(opt);
-          });
-        }
+        document.getElementById('hw-tier').textContent = 'Tier: ' + hw.tier + ' • ' + hw.os_name + ' (' + hw.cpu_cores + ' cores)';
+        document.getElementById('hw-budget-line').textContent = 'Safe Budget: ' + hw.effective_budget_mb + ' MB / Total RAM: ' + hw.total_ram_mb + ' MB';
+        const pct = Math.min(100, Math.max(3, (hw.process_rss_mb / Math.max(1, hw.effective_budget_mb)) * 100));
+        document.getElementById('hw-bar').style.width = pct + '%';
+
+        document.getElementById('sp-usd').textContent = '$' + sp.today_usd.toFixed(4);
+        document.getElementById('sp-saved').textContent = 'Cache Savings Today: $' + sp.today_saved_usd.toFixed(4) + ' • Calls: ' + sp.today_calls;
+        document.getElementById('sp-details').textContent = JSON.stringify(sp, null, 2);
+
+        renderProviders(prov);
+        renderAgentsAndTeams(agts.agents);
+        renderConnectors(conns.connectors);
+        renderApprovals(aprs.items);
       } catch (e) {
-        document.getElementById('status-pill').textContent = 'Error: ' + e.message;
+        document.getElementById('status-pill').textContent = 'Offline: ' + e.message;
       }
     }
 
+    // --- CHAT ---
+    function clearChat() {
+      document.getElementById('chat-thread').innerHTML = '';
+    }
+    function appendMsg(role, text, meta) {
+      const box = document.getElementById('chat-thread');
+      const div = document.createElement('div');
+      div.className = 'msg ' + role;
+      div.textContent = text;
+      if (meta) {
+        const m = document.createElement('div');
+        m.className = 'msg-meta';
+        m.textContent = meta;
+        div.appendChild(m);
+      }
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
     async function sendChat() {
-      const out = document.getElementById('chat-output');
-      out.textContent = 'Routing via BYOK Airlock...';
+      const inp = document.getElementById('chat-message');
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = '';
+      appendMsg('user', text);
       try {
         const data = await api('/api/chat', {
           method: 'POST',
           body: JSON.stringify({
-            provider: document.getElementById('chat-provider').value,
+            message: text,
+            agent_id: document.getElementById('chat-agent').value || null,
+            provider: document.getElementById('chat-provider').value || null,
             model: document.getElementById('chat-model').value || null,
-            memory_query: document.getElementById('chat-mem-q').value || null,
-            message: document.getElementById('chat-message').value
+            memory_query: document.getElementById('chat-mem-q').value || null
           })
         });
-        out.textContent = JSON.stringify(data, null, 2);
+        appendMsg('assistant', data.content,
+          `${data.provider}/${data.model} • ${data.prompt_tokens}+${data.completion_tokens} tok • $${data.usd_cost.toFixed(5)} • PII scrubbed: ${data.pii_redacted_count}`);
         refreshAll();
-      } catch (e) { out.textContent = 'Error: ' + e.message; }
+      } catch (e) {
+        appendMsg('assistant', 'Error: ' + e.message, 'Check Providers & API Keys tab');
+      }
     }
-
     async function runAirlockTest() {
       const data = await api('/api/security/airlock-test', {
-        method: 'POST',
-        body: JSON.stringify({ text: document.getElementById('airlock-input').value })
+        method: 'POST', body: JSON.stringify({ text: document.getElementById('airlock-input').value })
       });
-      document.getElementById('airlock-output').textContent = JSON.stringify(data, null, 2);
+      document.getElementById('airlock-result').textContent =
+        `Redacted (${data.redacted_count} items):\n${data.scrubbed}\n\nRestored Locally:\n${data.restored}`;
     }
 
+    // --- PROVIDERS MANAGER ---
+    function renderProviders(prov) {
+      providerPresets = prov.presets || [];
+      const pSel = document.getElementById('prov-preset');
+      if (!pSel.options.length) {
+        pSel.innerHTML = '<option value="">-- Choose a preset or enter custom --</option>' +
+          providerPresets.map(p => `<option value="${p.name}">${p.label}</option>`).join('');
+      }
+      const chatSel = document.getElementById('chat-provider');
+      const agtSel = document.getElementById('agt-provider');
+      const curChat = chatSel.value || prov.default_provider;
+      const optsHtml = prov.providers.map(p =>
+        `<option value="${p.name}">${p.name} ${p.ready ? '●' : '(no key)'}</option>`).join('');
+      chatSel.innerHTML = optsHtml; chatSel.value = curChat;
+      agtSel.innerHTML = optsHtml; agtSel.value = prov.default_provider;
+
+      const cards = document.getElementById('providers-cards');
+      cards.innerHTML = prov.providers.map(p => `
+        <div class="item-card">
+          <div class="row" style="justify-content:space-between;">
+            <div><strong>${p.label}</strong> <span class="tag ${p.ready ? 'mint' : 'amber'}">${p.ready ? 'Key Ready ('+p.configured_keys+')' : 'Not Configured'}</span> ${p.is_default ? '<span class="tag">Default</span>' : ''}</div>
+            <div class="row">
+              <button class="btn btn-ghost btn-sm" onclick="testProvider('${p.name}')">Test Connection</button>
+              <button class="btn btn-ghost btn-sm" onclick="fillProvider('${p.name}','${p.label}','${p.base_url}','${p.protocol}','${p.default_model}')">Edit</button>
+            </div>
+          </div>
+          <div class="subtitle" style="margin-top:4px;">${p.base_url} • Model: <code>${p.default_model}</code> • Keys: ${p.masked_keys.join(', ') || 'none'}</div>
+        </div>
+      `).join('');
+    }
+    function applyProviderPreset() {
+      const name = document.getElementById('prov-preset').value;
+      const p = providerPresets.find(x => x.name === name);
+      if (!p) return;
+      fillProvider(p.name, p.label, p.base_url, p.protocol, p.default_model);
+    }
+    function fillProvider(name, label, url, proto, model) {
+      document.getElementById('prov-name').value = name;
+      document.getElementById('prov-label').value = label;
+      document.getElementById('prov-url').value = url;
+      document.getElementById('prov-proto').value = proto;
+      document.getElementById('prov-model').value = model;
+    }
+    async function saveProvider() {
+      const rawKeys = document.getElementById('prov-keys').value.split(',').map(s => s.trim()).filter(Boolean);
+      try {
+        await api('/api/providers/manage', {
+          method: 'POST',
+          body: JSON.stringify({
+            name: document.getElementById('prov-name').value,
+            label: document.getElementById('prov-label').value,
+            base_url: document.getElementById('prov-url').value,
+            protocol: document.getElementById('prov-proto').value,
+            default_model: document.getElementById('prov-model').value,
+            api_keys: rawKeys,
+            set_as_default: document.getElementById('prov-default').checked
+          })
+        });
+        document.getElementById('prov-keys').value = '';
+        toast('Provider saved locally!');
+        refreshAll();
+      } catch (e) { toast('Error: ' + e.message); }
+    }
+    async function testProvider(name) {
+      toast('Testing ' + name + '...');
+      const res = await api('/api/providers/' + name + '/test', { method: 'POST', body: '{}' });
+      toast(res.ok ? res.message : ('Test failed: ' + res.error));
+    }
+
+    // --- INTERACTIVE OBSIDIAN-STYLE KNOWLEDGE GRAPH ---
+    const HEMI_COLOR = { core: '#66E3D0', human: '#8B7CFF', agent: '#FFCB70', mounted: '#58B4FF' };
+    async function loadGraph() {
+      const data = await api('/api/memory/graph');
+      document.getElementById('nav-nodes-badge').textContent = data.nodes.length;
+      const canvas = document.getElementById('vault-canvas');
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = Math.max(400, rect.width);
+      canvas.height = Math.max(360, rect.height);
+      const cx = canvas.width / 2, cy = canvas.height / 2, rad = Math.min(cx, cy) * 0.58;
+      graphState.nodes = data.nodes.map((n, i) => {
+        const ang = (i / Math.max(1, data.nodes.length)) * Math.PI * 2;
+        return Object.assign({}, n, { x: cx + Math.cos(ang) * rad, y: cy + Math.sin(ang) * rad });
+      });
+      graphState.edges = data.edges;
+      drawGraph();
+    }
+    function drawGraph() {
+      const canvas = document.getElementById('vault-canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      const byId = Object.fromEntries(graphState.nodes.map(n => [n.id, n]));
+      // Edges
+      ctx.strokeStyle = 'rgba(139, 124, 255, 0.35)'; ctx.lineWidth = 1.6;
+      graphState.edges.forEach(e => {
+        const s = byId[e.source], t = byId[e.target];
+        if (!s || !t) return;
+        ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(t.x, t.y); ctx.stroke();
+      });
+      // Nodes
+      graphState.nodes.forEach(n => {
+        const col = HEMI_COLOR[n.hemisphere] || '#66E3D0';
+        const isSel = graphState.selected && graphState.selected.id === n.id;
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, isSel ? 13 : 9, 0, Math.PI * 2);
+        ctx.fillStyle = col; ctx.fill();
+        if (isSel) { ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 2.5; ctx.stroke(); }
+        ctx.fillStyle = '#E6EEFF'; ctx.font = '11.5px Inter, system-ui, sans-serif';
+        ctx.fillText(n.label, n.x + 14, n.y + 4);
+      });
+    }
+    (function initCanvasDrag() {
+      const canvas = document.getElementById('vault-canvas');
+      const hit = (x, y) => graphState.nodes.find(n => Math.hypot(n.x - x, n.y - y) <= 15);
+      canvas.addEventListener('mousedown', e => {
+        const r = canvas.getBoundingClientRect();
+        const node = hit(e.clientX - r.left, e.clientY - r.top);
+        if (node) { graphState.dragging = node; graphState.selected = node; drawGraph(); inspectNote(node.id); }
+      });
+      canvas.addEventListener('mousemove', e => {
+        if (!graphState.dragging) return;
+        const r = canvas.getBoundingClientRect();
+        graphState.dragging.x = e.clientX - r.left; graphState.dragging.y = e.clientY - r.top;
+        drawGraph();
+      });
+      window.addEventListener('mouseup', () => { graphState.dragging = null; });
+    })();
+    async function inspectNote(docId) {
+      const note = await api('/api/memory/note/' + docId);
+      document.getElementById('note-viewer-title').textContent = note.rel_path;
+      document.getElementById('note-viewer-meta').innerHTML =
+        `<span class="tag mint">${note.hemisphere}</span><span class="tag">${note.scope}</span>` +
+        (note.superseded_by ? '<span class="tag danger">Superseded</span>' : '');
+      document.getElementById('note-viewer-body').textContent = note.content;
+    }
     async function searchMemory() {
-      const q = document.getElementById('mem-search-q').value;
-      const data = await api('/api/memory/search?q=' + encodeURIComponent(q));
-      document.getElementById('mem-search-out').textContent = JSON.stringify(data, null, 2);
+      const data = await api('/api/memory/search?q=' + encodeURIComponent(document.getElementById('mem-search-q').value));
+      document.getElementById('mem-search-list').innerHTML = data.results.length
+        ? data.results.map(r => `<div class="item-card" style="cursor:pointer;" onclick="inspectNote('${r.doc_id}')"><strong>${r.rel_path}</strong><div class="subtitle">${r.snippet}</div></div>`).join('')
+        : '<div class="subtitle">No matching notes found.</div>';
     }
-
     async function proposeMemory() {
-      const data = await api('/api/memory/propose', {
-        method: 'POST',
-        body: JSON.stringify({
+      await api('/api/memory/propose', {
+        method: 'POST', body: JSON.stringify({
           title: document.getElementById('prop-title').value,
           content: document.getElementById('prop-content').value,
           scope: document.getElementById('prop-scope').value
         })
       });
-      document.getElementById('mem-search-out').textContent = JSON.stringify(data, null, 2);
-      loadHistory(); loadGraph();
+      toast('Committed to agent/inbox/!');
+      loadGraph(); loadHistory();
     }
-
+    async function mountFolder() {
+      try {
+        const res = await api('/api/memory/mount', {
+          method: 'POST', body: JSON.stringify({
+            folder_path: document.getElementById('mount-path').value,
+            label: document.getElementById('mount-label').value || 'external'
+          })
+        });
+        toast('Mounted ' + res.indexed_files + ' Markdown notes!');
+        loadGraph();
+      } catch (e) { toast('Mount failed: ' + e.message); }
+    }
     async function loadHistory() {
       const data = await api('/api/memory/history');
-      document.getElementById('mem-history-out').textContent = JSON.stringify(data, null, 2);
+      document.getElementById('mem-history-list').innerHTML = data.commits.map(c => `
+        <div class="item-card" style="padding:9px;">
+          <div class="row" style="justify-content:space-between;">
+            <span style="font-size:12px;"><code>${c.sha.slice(0,7)}</code> ${c.message}</span>
+            <button class="btn btn-ghost btn-sm" onclick="rollbackVault('${c.sha}')">Rollback</button>
+          </div>
+        </div>
+      `).join('');
+    }
+    async function rollbackVault(sha) {
+      await api('/api/memory/rollback', { method: 'POST', body: JSON.stringify({ commit_sha: sha }) });
+      toast('Rolled back vault to ' + sha.slice(0,7));
+      loadGraph(); loadHistory();
     }
 
-    async function loadGraph() {
-      const data = await api('/api/memory/graph');
-      document.getElementById('mem-graph-out').textContent = JSON.stringify(data, null, 2);
+    // --- MULTI-AGENT BUILDER & TEAMS ---
+    function renderAgentsAndTeams(agents) {
+      const chatAgt = document.getElementById('chat-agent');
+      const prev = chatAgt.value;
+      chatAgt.innerHTML = '<option value="">Default Assistant</option>' +
+        agents.map(a => `<option value="${a.id}">${a.name} (${a.role})</option>`).join('');
+      chatAgt.value = prev;
+
+      document.getElementById('agents-list').innerHTML = agents.length ? agents.map(a => `
+        <div class="item-card">
+          <div class="row" style="justify-content:space-between;">
+            <div><strong>${a.name}</strong> <span class="tag mint">${a.provider}/${a.model}</span></div>
+            <button class="btn btn-danger btn-sm" onclick="deleteAgent('${a.id}')">Delete</button>
+          </div>
+          <div class="subtitle" style="margin-top:4px;">${a.role}</div>
+        </div>
+      `).join('') : '<div class="subtitle">No custom agents yet. Create your first specialized agent on the left.</div>';
+
+      document.getElementById('team-agent-checks').innerHTML = agents.map(a =>
+        `<label class="pill" style="cursor:pointer;"><input type="checkbox" class="team-agt-cb" value="${a.id}" style="width:auto;" /> ${a.name}</label>`
+      ).join('');
+      loadTeams();
+    }
+    async function createAgent() {
+      await api('/api/agents', {
+        method: 'POST', body: JSON.stringify({
+          name: document.getElementById('agt-name').value,
+          role: document.getElementById('agt-role').value,
+          provider: document.getElementById('agt-provider').value,
+          model: document.getElementById('agt-model').value,
+          system_prompt: document.getElementById('agt-prompt').value || 'You are a helpful specialist agent.'
+        })
+      });
+      toast('Custom agent saved!'); refreshAll();
+    }
+    async function deleteAgent(id) {
+      await api('/api/agents/' + id, { method: 'DELETE' });
+      toast('Agent deleted'); refreshAll();
+    }
+    async function loadTeams() {
+      const data = await api('/api/teams');
+      document.getElementById('teams-list').innerHTML = data.teams.length ? data.teams.map(t => `
+        <div class="item-card">
+          <div class="row" style="justify-content:space-between;">
+            <div><strong>${t.name}</strong> <span class="tag">${t.agent_ids.length} agents</span></div>
+            <button class="btn btn-primary btn-sm" onclick="runTeam('${t.id}')">Run Blackboard Team</button>
+          </div>
+        </div>
+      `).join('') : '<div class="subtitle">Create a team to run multiple agents over a Shared Blackboard.</div>';
+    }
+    async function createTeam() {
+      const ids = Array.from(document.querySelectorAll('.team-agt-cb:checked')).map(c => c.value);
+      try {
+        await api('/api/teams', {
+          method: 'POST', body: JSON.stringify({ name: document.getElementById('team-name').value, agent_ids: ids })
+        });
+        toast('Multi-agent team created!'); loadTeams();
+      } catch (e) { toast('Error: ' + e.message); }
+    }
+    async function runTeam(id) {
+      const goal = document.getElementById('team-goal').value || 'Summarize current workspace status';
+      document.getElementById('team-run-out').textContent = 'Running multi-agent team on Shared Blackboard...';
+      try {
+        const res = await api('/api/teams/' + id + '/run', { method: 'POST', body: JSON.stringify({ goal }) });
+        document.getElementById('team-run-out').textContent = JSON.stringify(res, null, 2);
+      } catch (e) { document.getElementById('team-run-out').textContent = 'Error: ' + e.message; }
     }
 
+    // --- LIVE CONNECTORS & 15 MCP PRESETS ---
+    function updateConnPlaceholder() {
+      const k = document.getElementById('conn-kind').value;
+      const map = {
+        sqlite_db: 'SQLite file path (e.g. .uap_data/uap.db)',
+        github_repo: 'GitHub repo (owner/name, e.g. josuva777/unified-agent-platform)',
+        vercel: 'Vercel Project ID (optional)',
+        http_health: 'Endpoint URL (e.g. https://your-app.vercel.app/api/health)',
+        local_folder: 'Local folder path (e.g. C:\\Users\\You\\ObsidianVault)'
+      };
+      document.getElementById('conn-target').placeholder = map[k] || '';
+    }
+    async function createConnector() {
+      const kind = document.getElementById('conn-kind').value;
+      const target = document.getElementById('conn-target').value;
+      const keyName = kind === 'github_repo' ? 'repo' : (kind === 'vercel' ? 'project_id' : (kind === 'http_health' ? 'url' : 'path'));
+      await api('/api/connectors', {
+        method: 'POST', body: JSON.stringify({
+          kind, name: document.getElementById('conn-name').value || kind,
+          config: { [keyName]: target },
+          secret_value: document.getElementById('conn-secret').value
+        })
+      });
+      toast('Connector added!'); refreshAll();
+    }
+    function renderConnectors(items) {
+      document.getElementById('connectors-list').innerHTML = items.length ? items.map(c => `
+        <div class="item-card">
+          <div class="row" style="justify-content:space-between;">
+            <div><strong>${c.name}</strong> <span class="tag">${c.kind}</span> <span class="tag ${c.status==='healthy'?'mint':'amber'}">${c.status}</span></div>
+            <div class="row">
+              <button class="btn btn-primary btn-sm" onclick="checkConnector('${c.id}')">Check Live</button>
+              <button class="btn btn-danger btn-sm" onclick="deleteConnector('${c.id}')">Remove</button>
+            </div>
+          </div>
+          ${c.last_result ? `<div class="code-box" style="margin-top:8px;max-height:110px;">${JSON.stringify(c.last_result, null, 2)}</div>` : ''}
+        </div>
+      `).join('') : '<div class="subtitle">Connect a live SQLite DB, GitHub repo, Vercel project, or server health URL on the left.</div>';
+    }
+    async function checkConnector(id) {
+      toast('Running live health check...');
+      await api('/api/connectors/' + id + '/check', { method: 'POST' });
+      refreshAll();
+    }
+    async function deleteConnector(id) {
+      await api('/api/connectors/' + id, { method: 'DELETE' });
+      refreshAll();
+    }
+    async function loadMcpPresets() {
+      const data = await api('/api/mcp/presets');
+      document.getElementById('mcp-presets-grid').innerHTML = data.presets.map(p => `
+        <div class="item-card">
+          <div class="row" style="justify-content:space-between;">
+            <strong>${p.name}</strong>
+            <span class="tag ${p.installed ? 'mint' : ''}">${p.installed ? 'Installed' : p.category}</span>
+          </div>
+          <div class="subtitle" style="margin:6px 0 8px;">${p.description}</div>
+          <button class="btn ${p.installed ? 'btn-ghost' : 'btn-primary'} btn-sm" onclick="installMcp('${p.preset_id}')">${p.installed ? 'Re-Install' : '1-Click Install'}</button>
+        </div>
+      `).join('');
+    }
+    async function installMcp(presetId) {
+      await api('/api/mcp/presets/' + presetId + '/install', { method: 'POST' });
+      toast('Installed & SHA-256 Rug-Pull locked: ' + presetId);
+      loadMcpPresets();
+    }
+    async function routeMcp() {
+      const res = await api('/api/mcp/route', {
+        method: 'POST', body: JSON.stringify({ prompt: document.getElementById('mcp-route-q').value, top_k: 4 })
+      });
+      document.getElementById('mcp-route-out').textContent = JSON.stringify(res, null, 2);
+    }
+
+    // --- WORKFLOWS, APPROVALS, HARDWARE ---
     async function createWorkflow() {
-      const data = await api('/api/workflows', {
-        method: 'POST',
-        body: JSON.stringify({
+      await api('/api/workflows', {
+        method: 'POST', body: JSON.stringify({
           name: document.getElementById('wf-name').value,
-          description: 'Frozen deterministic workflow',
-          parameters: { text: 'string' },
           steps: JSON.parse(document.getElementById('wf-steps').value),
           assertions: JSON.parse(document.getElementById('wf-assert').value),
           frozen: true
         })
       });
-      document.getElementById('wf-run-out').textContent = 'Created: ' + JSON.stringify(data, null, 2);
-      loadWorkflows();
+      toast('Frozen $0.00 workflow saved!'); loadWorkflows();
     }
-
     async function loadWorkflows() {
       const data = await api('/api/workflows');
-      const box = document.getElementById('wf-list');
-      box.innerHTML = '';
-      data.workflows.forEach(w => {
-        const div = document.createElement('div');
-        div.className = 'card';
-        div.style.marginBottom = '8px';
-        div.innerHTML = `<strong>${w.name}</strong> <span class="sub">(${w.id})</span><br/>
-          <button class="primary" onclick="runWorkflow('${w.id}')">Run $0.00 Deterministic</button>`;
-        box.appendChild(div);
-      });
+      document.getElementById('wf-list').innerHTML = data.workflows.map(w => `
+        <div class="item-card">
+          <div class="row" style="justify-content:space-between;">
+            <div><strong>${w.name}</strong> <span class="tag mint">$0.00</span></div>
+            <button class="btn btn-primary btn-sm" onclick="runWorkflow('${w.id}')">Run Now</button>
+          </div>
+        </div>
+      `).join('') || '<div class="subtitle">No frozen workflows yet.</div>';
     }
-
     async function runWorkflow(wfId) {
-      const data = await api('/api/workflows/' + wfId + '/run', {
-        method: 'POST',
-        body: JSON.stringify({ inputs: { text: 'hello unified agent platform' } })
+      const res = await api('/api/workflows/' + wfId + '/run', {
+        method: 'POST', body: JSON.stringify({ inputs: { text: 'hello unified agent studio v2' } })
       });
-      document.getElementById('wf-run-out').textContent = JSON.stringify(data, null, 2);
+      document.getElementById('wf-run-out').textContent = JSON.stringify(res, null, 2);
     }
-
     async function toggleShadow(enabled) {
       await api('/api/security/shadow-mode', { method: 'POST', body: JSON.stringify({ enabled }) });
-      refreshAll(); loadApprovals();
-    }
-
-    async function submitSampleAction() {
-      await api('/api/approvals/request', {
-        method: 'POST',
-        body: JSON.stringify({
-          action_type: 'file_write',
-          target: 'reports/daily.md',
-          payload: { content: 'Daily summary generated safely' },
-          env_snapshot: { SAFE_ENV: '1' },
-          source: 'user'
-        })
-      });
-      loadApprovals();
-    }
-
-    async function loadApprovals() {
-      const data = await api('/api/approvals');
-      const box = document.getElementById('approvals-list');
-      box.innerHTML = '';
-      if (!data.items.length) {
-        box.innerHTML = '<div class="card">Shadow Inbox is empty.</div>';
-        return;
-      }
-      data.items.forEach(item => {
-        const div = document.createElement('div');
-        div.className = 'card';
-        div.style.marginBottom = '10px';
-        div.innerHTML = `<strong>${item.action_type}</strong> → <code>${item.target}</code>
-          <span class="pill">${item.status}</span>
-          <div class="sub">SHA-256: ${item.payload_hash}</div>
-          <pre>${JSON.stringify(item.payload, null, 2)}</pre>
-          <div class="row">
-            <button class="primary" onclick="decideApproval('${item.id}', true)">Approve</button>
-            <button class="danger" onclick="decideApproval('${item.id}', false)">Reject</button>
-          </div>`;
-        box.appendChild(div);
-      });
-    }
-
-    async function decideApproval(id, approve) {
-      await api('/api/approvals/' + id + '/decide', { method: 'POST', body: JSON.stringify({ approve }) });
-      loadApprovals();
-    }
-
-    async function setRamCap() {
-      const cap = parseInt(document.getElementById('hw-cap-input').value || '0', 10);
-      await api('/api/hardware/cap', { method: 'POST', body: JSON.stringify({ max_ram_mb: cap }) });
       refreshAll();
     }
+    async function submitSampleAction() {
+      await api('/api/approvals/request', {
+        method: 'POST', body: JSON.stringify({
+          action_type: 'file_write', target: 'reports/daily.md',
+          payload: { content: 'Shadow Mode test write' }, env_snapshot: { SAFE_ENV: '1' }, source: 'user'
+        })
+      });
+      refreshAll();
+    }
+    function renderApprovals(items) {
+      document.getElementById('approvals-list').innerHTML = items.length ? items.map(item => `
+        <div class="item-card">
+          <div class="row" style="justify-content:space-between;">
+            <div><strong>${item.action_type}</strong> → <code>${item.target}</code> <span class="tag ${item.status==='approved'?'mint':'amber'}">${item.status}</span></div>
+            <div class="row">
+              <button class="btn btn-primary btn-sm" onclick="decideApproval('${item.id}', true)">Approve</button>
+              <button class="btn btn-danger btn-sm" onclick="decideApproval('${item.id}', false)">Reject</button>
+            </div>
+          </div>
+          <div class="subtitle" style="margin-top:4px;">SHA-256: <code>${item.payload_hash}</code></div>
+        </div>
+      `).join('') : '<div class="card subtitle">Shadow Inbox is empty.</div>';
+    }
+    async function decideApproval(id, approve) {
+      await api('/api/approvals/' + id + '/decide', { method: 'POST', body: JSON.stringify({ approve }) });
+      refreshAll();
+    }
+    async function setRamCap() {
+      await api('/api/hardware/cap', { method: 'POST', body: JSON.stringify({ max_ram_mb: parseInt(document.getElementById('hw-cap-input').value || '0', 10) }) });
+      toast('RAM cap updated'); refreshAll();
+    }
 
-    refreshAll(); loadHistory(); loadGraph(); loadWorkflows(); loadApprovals();
+    refreshAll(); loadMcpPresets(); loadWorkflows(); loadHistory();
   </script>
 </body>
 </html>

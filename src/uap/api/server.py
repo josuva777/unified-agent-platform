@@ -1,4 +1,4 @@
-"""FastAPI Control Plane wiring all Phase 1 subsystems to REST + Web Studio UI."""
+"""FastAPI Control Plane wiring all Phase 1 + Phase 2 subsystems to REST, A2A, and Web Studio UI."""
 
 from __future__ import annotations
 
@@ -11,11 +11,15 @@ from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
 from uap import __version__
+from uap.agents.studio_agents import AgentStudioManager
+from uap.connectors.hub import ConnectorsHub
 from uap.core.config import Settings
 from uap.core.hardware import HardwareGovernor
 from uap.core.storage import LocalDatabase
 from uap.memory.vault import MemoryVault
+from uap.protocols.mcp import MCPManager, RugPullDetectedError, build_a2a_agent_card
 from uap.router.byok import BYOKRouter, BudgetExceededError, ProviderRoutingError
+from uap.router.provider_store import ProviderStore
 from uap.security.airlock import AirlockSession, EgressLeakBlockedError, classify_taint
 from uap.security.approvals import ApprovalGate, ApprovalRequiredError, HashMismatchError
 from uap.workflows.engine import WorkflowEngine
@@ -25,6 +29,7 @@ class ChatRequest(BaseModel):
     message: str
     provider: Optional[str] = None
     model: Optional[str] = None
+    agent_id: Optional[str] = None
     memory_query: Optional[str] = None
     task_id: Optional[str] = None
     fallback_providers: List[str] = Field(default_factory=list)
@@ -109,6 +114,73 @@ class WorkflowReplayBody(BaseModel):
     override_steps: Optional[List[Dict[str, Any]]] = None
 
 
+# Phase 2 Request Schemas
+class ProviderUpsertBody(BaseModel):
+    name: str
+    label: str = ""
+    base_url: str
+    default_model: str = "auto"
+    api_keys: List[str] = Field(default_factory=list)
+    protocol: str = "openai"
+    set_as_default: bool = False
+
+
+class ProviderTestBody(BaseModel):
+    model: Optional[str] = None
+
+
+class CustomAgentCreateBody(BaseModel):
+    name: str
+    role: str
+    system_prompt: str
+    provider: str = "openrouter"
+    model: str = "openrouter/free"
+    persona: str = "developer"
+    allowed_connectors: List[str] = Field(default_factory=list)
+    max_usd_per_task: float = 0.50
+    shadow_mode: bool = True
+
+
+class TeamCreateBody(BaseModel):
+    name: str
+    description: str = ""
+    agent_ids: List[str]
+
+
+class TeamRunBody(BaseModel):
+    goal: str
+
+
+class ConnectorCreateBody(BaseModel):
+    kind: str
+    name: str
+    category: str = "developer"
+    config: Dict[str, Any] = Field(default_factory=dict)
+    secret_value: str = ""
+
+
+class ConnectorQueryBody(BaseModel):
+    sql: str
+    limit: int = 50
+
+
+class MCPRegisterBody(BaseModel):
+    name: str
+    category: str = "custom"
+    transport: str = "http"
+    command_or_url: str
+    tools: List[Dict[str, Any]] = Field(default_factory=list)
+
+
+class MCPVerifyBody(BaseModel):
+    live_tools: List[Dict[str, Any]]
+
+
+class MCPRouteBody(BaseModel):
+    prompt: str
+    top_k: int = 4
+
+
 class PlatformRuntime:
     """Holds all initialized live subsystems for a single Unified Agent Platform instance."""
 
@@ -121,9 +193,13 @@ class PlatformRuntime:
         self.db = LocalDatabase(self.settings.data_dir / "uap.db")
         self.hardware = HardwareGovernor(manual_cap_mb=self.settings.max_ram_mb_override)
         self.approvals = ApprovalGate(self.db, shadow_mode=self.settings.shadow_mode)
+        self.provider_store = ProviderStore(self.settings, self.db, transport=transport)
         self.router = BYOKRouter(self.settings, self.db, transport=transport)
         self.vault = MemoryVault(self.settings.vault_dir, self.db)
         self.workflows = WorkflowEngine(self.db, self.vault)
+        self.agent_studio = AgentStudioManager(self.db, self.router)
+        self.connectors = ConnectorsHub(self.db, self.vault, transport=transport)
+        self.mcp = MCPManager(self.db)
 
 
 def create_app(
@@ -139,6 +215,10 @@ def create_app(
     @app.get("/", response_class=HTMLResponse)
     def serve_studio() -> str:
         return studio_html_path.read_text(encoding="utf-8")
+
+    @app.get("/.well-known/agent-card.json")
+    def a2a_agent_card() -> Dict[str, Any]:
+        return build_a2a_agent_card(rt.settings.host, rt.settings.port, rt.mcp.list_servers())
 
     @app.get("/api/health")
     def health() -> Dict[str, Any]:
@@ -160,13 +240,36 @@ def create_app(
         rt.hardware.set_manual_cap(body.max_ram_mb)
         return rt.hardware.snapshot().to_dict()
 
+    # Providers & In-UI Key Manager
     @app.get("/api/providers")
     def list_providers() -> Dict[str, Any]:
-        return {
-            "default_provider": rt.settings.default_provider,
-            "default_model": rt.settings.default_model,
-            "providers": rt.router.list_providers(),
-        }
+        return rt.provider_store.list_all_public()
+
+    @app.post("/api/providers/manage")
+    def upsert_provider(body: ProviderUpsertBody) -> Dict[str, Any]:
+        try:
+            return rt.provider_store.upsert_provider(
+                name=body.name,
+                label=body.label,
+                base_url=body.base_url,
+                default_model=body.default_model,
+                api_keys=body.api_keys,
+                protocol=body.protocol,
+                set_as_default=body.set_as_default,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.delete("/api/providers/manage/{name}")
+    def delete_provider(name: str) -> Dict[str, Any]:
+        return rt.provider_store.delete_provider(name)
+
+    @app.post("/api/providers/{name}/test")
+    async def test_provider(name: str, body: Optional[ProviderTestBody] = None) -> Dict[str, Any]:
+        try:
+            return await rt.provider_store.test_connection(name, model_override=body.model if body else None)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
 
     @app.get("/api/spend")
     def get_spend(task_id: Optional[str] = None) -> Dict[str, Any]:
@@ -174,6 +277,17 @@ def create_app(
 
     @app.post("/api/chat")
     async def chat_endpoint(body: ChatRequest) -> Dict[str, Any]:
+        system_static = "You are Unified Agent Platform, a concise, accurate, local-first AI assistant."
+        prov = body.provider
+        model = body.model
+        if body.agent_id:
+            agt = rt.agent_studio.get_agent(body.agent_id)
+            if not agt:
+                raise HTTPException(status_code=404, detail=f"Custom agent '{body.agent_id}' not found")
+            system_static = agt["system_prompt"]
+            prov = prov or agt["provider"]
+            model = model or agt["model"]
+
         memory_context = ""
         if body.memory_query:
             hits = rt.vault.search(body.memory_query, limit=5)
@@ -184,8 +298,9 @@ def create_app(
         try:
             res = await rt.router.chat(
                 messages=[{"role": "user", "content": body.message}],
-                provider=body.provider,
-                model=body.model,
+                provider=prov,
+                model=model,
+                system_static=system_static,
                 memory_context=memory_context,
                 task_id=body.task_id,
                 fallback_providers=body.fallback_providers,
@@ -212,6 +327,7 @@ def create_app(
         except ProviderRoutingError as exc:
             raise HTTPException(status_code=502, detail=str(exc))
 
+    # Security & Shadow Inbox
     @app.post("/api/security/airlock-test")
     def test_airlock(body: AirlockTestRequest) -> Dict[str, Any]:
         session = AirlockSession()
@@ -271,9 +387,17 @@ def create_app(
         except HashMismatchError as exc:
             raise HTTPException(status_code=403, detail=str(exc))
 
+    # Memory Vault & Obsidian-style Graph
     @app.get("/api/memory/search")
     def search_memory(q: str, limit: int = 10, include_superseded: bool = False) -> Dict[str, Any]:
         return {"query": q, "results": rt.vault.search(q, limit=limit, include_superseded=include_superseded)}
+
+    @app.get("/api/memory/note/{doc_id}")
+    def get_memory_note(doc_id: str) -> Dict[str, Any]:
+        row = rt.db.query_one("SELECT * FROM memory_docs WHERE doc_id = ?", (doc_id,))
+        if not row:
+            raise HTTPException(status_code=404, detail="Note not found")
+        return row
 
     @app.get("/api/memory/graph")
     def memory_graph() -> Dict[str, Any]:
@@ -325,6 +449,7 @@ def create_app(
         except FileNotFoundError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
 
+    # Workflows
     @app.get("/api/workflows")
     def list_workflows() -> Dict[str, Any]:
         return {"workflows": rt.workflows.list_workflows()}
@@ -357,5 +482,125 @@ def create_app(
             )
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
+
+    # Phase 2: Custom Multi-Agent Builder & Shared Blackboard Teams
+    @app.get("/api/agents")
+    def list_agents() -> Dict[str, Any]:
+        return {"agents": rt.agent_studio.list_agents()}
+
+    @app.post("/api/agents")
+    def create_agent(body: CustomAgentCreateBody) -> Dict[str, Any]:
+        return rt.agent_studio.create_agent(
+            name=body.name,
+            role=body.role,
+            system_prompt=body.system_prompt,
+            provider=body.provider,
+            model=body.model,
+            persona=body.persona,
+            allowed_connectors=body.allowed_connectors,
+            max_usd_per_task=body.max_usd_per_task,
+            shadow_mode=body.shadow_mode,
+        )
+
+    @app.delete("/api/agents/{agent_id}")
+    def delete_agent(agent_id: str) -> Dict[str, Any]:
+        return rt.agent_studio.delete_agent(agent_id)
+
+    @app.get("/api/teams")
+    def list_teams() -> Dict[str, Any]:
+        return {"teams": rt.agent_studio.list_teams()}
+
+    @app.post("/api/teams")
+    def create_team(body: TeamCreateBody) -> Dict[str, Any]:
+        try:
+            return rt.agent_studio.create_team(body.name, body.description, body.agent_ids)
+        except (ValueError, KeyError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.post("/api/teams/{team_id}/run")
+    async def run_team(team_id: str, body: TeamRunBody) -> Dict[str, Any]:
+        try:
+            return await rt.agent_studio.run_team(team_id, body.goal)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except (BudgetExceededError, ProviderRoutingError) as exc:
+            raise HTTPException(status_code=502, detail=str(exc))
+
+    # Phase 2: Universal Live Connectors Hub
+    @app.get("/api/connectors")
+    def list_connectors() -> Dict[str, Any]:
+        return {"connectors": rt.connectors.list_connectors()}
+
+    @app.post("/api/connectors")
+    def create_connector(body: ConnectorCreateBody) -> Dict[str, Any]:
+        try:
+            return rt.connectors.create_connector(
+                kind=body.kind,
+                name=body.name,
+                config=body.config,
+                category=body.category,
+                secret_value=body.secret_value,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.delete("/api/connectors/{connector_id}")
+    def delete_connector(connector_id: str) -> Dict[str, Any]:
+        return rt.connectors.delete_connector(connector_id)
+
+    @app.post("/api/connectors/{connector_id}/check")
+    async def check_connector(connector_id: str) -> Dict[str, Any]:
+        try:
+            return await rt.connectors.check_connector(connector_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.post("/api/connectors/{connector_id}/query")
+    def query_connector(connector_id: str, body: ConnectorQueryBody) -> Dict[str, Any]:
+        try:
+            return rt.connectors.query_sqlite_readonly(connector_id, body.sql, limit=body.limit)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except PermissionError as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
+
+    # Phase 2: MCP 15 Presets, Rug-Pull Lock & Zero-Token Tool Router
+    @app.get("/api/mcp/presets")
+    def list_mcp_presets() -> Dict[str, Any]:
+        return {"presets": rt.mcp.list_presets()}
+
+    @app.post("/api/mcp/presets/{preset_id}/install")
+    def install_mcp_preset(preset_id: str) -> Dict[str, Any]:
+        try:
+            return rt.mcp.install_preset(preset_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.get("/api/mcp/servers")
+    def list_mcp_servers() -> Dict[str, Any]:
+        return {"servers": rt.mcp.list_servers()}
+
+    @app.post("/api/mcp/servers")
+    def register_mcp_server(body: MCPRegisterBody) -> Dict[str, Any]:
+        return rt.mcp.register_server(
+            name=body.name,
+            category=body.category,
+            transport=body.transport,
+            command_or_url=body.command_or_url,
+            tools=body.tools,
+        )
+
+    @app.post("/api/mcp/servers/{server_id}/verify")
+    def verify_mcp_server(server_id: str, body: MCPVerifyBody) -> Dict[str, Any]:
+        try:
+            return rt.mcp.verify_rug_pull(server_id, body.live_tools)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except RugPullDetectedError as exc:
+            raise HTTPException(status_code=403, detail=str(exc))
+
+    @app.post("/api/mcp/route")
+    def route_mcp_tools(body: MCPRouteBody) -> Dict[str, Any]:
+        return rt.mcp.route_tools_zero_token(body.prompt, top_k=body.top_k)
 
     return app
