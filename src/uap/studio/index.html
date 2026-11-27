@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Unified Agent Platform — Studio v0.3</title>
+  <title>Unified Agent Platform — Studio v0.4</title>
   <style>
     :root {
       --bg: #070B14;
@@ -156,7 +156,7 @@
       <div class="logo-orb">U</div>
       <div>
         <div class="logo-title">Unified Agent</div>
-        <div class="logo-sub">Studio v0.3 • Local-First BYOK</div>
+        <div class="logo-sub">Studio v0.4 • Local-First BYOK</div>
       </div>
     </div>
 
@@ -177,6 +177,7 @@
     <button class="nav-btn" onclick="showTab('connectors', this)">Live Connectors & MCP <span class="badge" id="nav-conn-badge">0</span></button>
     <button class="nav-btn" onclick="showTab('workflows', this)">Frozen Workflows <span class="badge">$0</span></button>
     <button class="nav-btn" onclick="showTab('powerhouse', this)">Coding, Kanban & Suites <span class="badge">v0.3</span></button>
+    <button class="nav-btn" onclick="showTab('catalog', this)">540+ Tools, Pack & Offline <span class="badge">v0.4</span></button>
 
     <div class="nav-group">Control & Safety</div>
     <button class="nav-btn" onclick="showTab('approvals', this)">Shadow Inbox & Gates <span class="badge" id="nav-apr-badge">0</span></button>
@@ -218,7 +219,7 @@
             <input id="chat-mem-q" placeholder="Vault memory query (optional)" style="max-width:210px;" />
           </div>
           <div class="chat-box" id="chat-thread">
-            <div class="msg assistant">Welcome to Unified Agent Studio v0.3. Add your OpenRouter, OmniRouter, or Free LLM API key in "Providers & API Keys" (zero .env editing needed), then chat here with automatic local PII redaction and cost tracking.</div>
+            <div class="msg assistant">Welcome to Unified Agent Studio v0.4. Add your OpenRouter, OmniRouter, or Free LLM API key in "Providers & API Keys" (zero .env editing needed), then chat here with automatic local PII redaction and cost tracking.</div>
           </div>
           <div class="row">
             <input id="chat-message" placeholder="Ask anything... (Enter to send)" onkeydown="if(event.key==='Enter') sendChat()" style="flex:1;" />
@@ -559,6 +560,34 @@ Keyboard,95</textarea>
         </div>
       </div>
     </section>
+
+    <!-- 10. PHASE 4: 540+ TOOL CATALOG, INTENT-TO-PACK, AGENTPACK & OFFLINE MODE -->
+    <section id="tab-catalog" class="tab">
+      <div class="header-row">
+        <div>
+          <h1>540+ Built-In Tool Catalog, Intent-to-Pack & Offline Resilience</h1>
+          <p class="subtitle">Zero idle RAM compressed catalog across 9 professions, 3-item Intent-to-Pack preview, .agentpack export, and Offline Airplane Mode.</p>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Meta-Tool Search (540 Built-In Tools • 0 MB Idle RAM)</h3>
+          <div class="row">
+            <input id="cat-q" placeholder="e.g. invoice reconcile, shopify inventory, ast codebase..." style="flex:1;" />
+            <button class="btn btn-primary btn-sm" onclick="searchCatalog()">Search 540 Tools</button>
+          </div>
+          <div id="cat-out" class="code-box" style="margin-top:8px;">Finds the exact 1–5 matching tools in milliseconds without token bloat.</div>
+        </div>
+        <div class="card">
+          <h3>Intent-to-Pack Auto-Assembler (Preview + Undo)</h3>
+          <div class="row">
+            <input id="intent-in" placeholder="e.g. I am a CS student preparing for exams and building a web app" style="flex:1;" />
+            <button class="btn btn-violet btn-sm" onclick="runIntentPack()">Preview Blueprint</button>
+          </div>
+          <div id="intent-out" class="code-box" style="margin-top:8px;">Generates a clean 3-item visual preview before touching your workspace.</div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <div class="toast" id="toast"></div>
@@ -616,6 +645,15 @@ Keyboard,95</textarea>
     async function runCsvAnalyze() {
       const res = await api('/api/suites/csv-analyze', { method: 'POST', body: JSON.stringify({ csv_text: document.getElementById('csv-in').value }) });
       document.getElementById('csv-out').textContent = JSON.stringify(res, null, 2);
+    }
+
+    async function searchCatalog() {
+      const res = await api('/api/catalog/search', { method: 'POST', body: JSON.stringify({ query: document.getElementById('cat-q').value, top_k: 5 }) });
+      document.getElementById('cat-out').textContent = JSON.stringify(res, null, 2);
+    }
+    async function runIntentPack() {
+      const res = await api('/api/catalog/intent-pack', { method: 'POST', body: JSON.stringify({ intent: document.getElementById('intent-in').value }) });
+      document.getElementById('intent-out').textContent = JSON.stringify(res, null, 2);
     }
     refreshAll();
     }

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -17,6 +18,10 @@ from uap.coding.worktree_swarm import run_speculative_swarm_race
 from uap.proactive.watchers import ProactiveEngine
 from uap.studio.kanban import KanbanAndSketchManager
 from uap.suites.everyday import EverydaySuites
+from uap.browser.cdp_adapter import BrowserAutomationController
+from uap.catalog.builtin_catalog import BuiltinToolCatalog
+from uap.packaging.agentpack import AgentPackManager
+from uap.resilience.offline_outbox import OfflineResilienceManager
 from uap.connectors.hub import ConnectorsHub
 from uap.core.config import Settings
 from uap.core.hardware import HardwareGovernor
@@ -271,6 +276,56 @@ class CSVAnalyzeBody(BaseModel):
     csv_text: str
 
 
+
+
+# Phase 4 Request Schemas
+class CatalogSearchBody(BaseModel):
+    query: str
+    profession: Optional[str] = None
+    top_k: int = 5
+
+
+class IntentPackBody(BaseModel):
+    intent: str
+
+
+class AgentPackExportBody(BaseModel):
+    name: str
+    agent_id: Optional[str] = None
+    workflow_id: Optional[str] = None
+
+
+class AgentPackImportBody(BaseModel):
+    archive_b64: str
+
+
+class RegressionSaveBody(BaseModel):
+    name: str
+    workflow_id: str
+    inputs: Dict[str, Any] = Field(default_factory=dict)
+    expected_status: str = "succeeded"
+
+
+class OfflineModeBody(BaseModel):
+    enabled: bool
+
+
+class OfflineQueueBody(BaseModel):
+    task_type: str
+    payload: Dict[str, Any] = Field(default_factory=dict)
+    reason: str = "offline_airplane_mode"
+
+
+class BrowserSessionCreateBody(BaseModel):
+    url: str
+    engine: str = "lightpanda_cdp"
+    webmcp_tools: List[str] = Field(default_factory=list)
+
+
+class BrowserHandoffBody(BaseModel):
+    challenge_type: str = "cloudflare_turnstile"
+
+
 class PlatformRuntime:
     """Holds all initialized live subsystems for a single Unified Agent Platform instance."""
 
@@ -293,6 +348,10 @@ class PlatformRuntime:
         self.kanban = KanbanAndSketchManager(self.db, self.workflows)
         self.proactive = ProactiveEngine(self.db, self.approvals)
         self.suites = EverydaySuites(self.db)
+        self.catalog = BuiltinToolCatalog(self.settings.data_dir / 'catalog_500.json.gz')
+        self.agentpack = AgentPackManager(self.db, self.workflows)
+        self.offline = OfflineResilienceManager(self.db)
+        self.browser = BrowserAutomationController(self.db)
 
 
 def create_app(
@@ -814,5 +873,83 @@ def create_app(
     @app.post("/api/suites/csv-analyze")
     def suites_csv_analyze(body: CSVAnalyzeBody) -> Dict[str, Any]:
         return rt.suites.analyze_csv_local(body.csv_text)
+
+    # Phase 4: 540+ Compressed Built-In Tool Catalog & Intent-to-Pack Auto-Assembler
+    @app.get("/api/catalog/stats")
+    def catalog_stats() -> Dict[str, Any]:
+        return rt.catalog.stats()
+
+    @app.post("/api/catalog/search")
+    def catalog_search(body: CatalogSearchBody) -> Dict[str, Any]:
+        return rt.catalog.search(body.query, profession=body.profession, top_k=body.top_k)
+
+    @app.post("/api/catalog/intent-pack")
+    def catalog_intent_pack(body: IntentPackBody) -> Dict[str, Any]:
+        return rt.catalog.assemble_intent_pack(body.intent)
+
+    # Phase 4: .agentpack Portable Export/Import & Regression Suite
+    @app.post("/api/agentpack/export")
+    def agentpack_export(body: AgentPackExportBody) -> Dict[str, Any]:
+        res = rt.agentpack.export_agentpack(body.name, agent_id=body.agent_id, workflow_id=body.workflow_id)
+        archive_b64 = base64.b64encode(res.pop("archive_bytes")).decode("ascii")
+        res["archive_b64"] = archive_b64
+        return res
+
+    @app.post("/api/agentpack/import")
+    def agentpack_import(body: AgentPackImportBody) -> Dict[str, Any]:
+        try:
+            raw = base64.b64decode(body.archive_b64.encode("ascii"))
+            return rt.agentpack.import_agentpack(raw)
+        except Exception as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.post("/api/regression/save")
+    def regression_save(body: RegressionSaveBody) -> Dict[str, Any]:
+        return rt.agentpack.save_regression_test(
+            body.name, body.workflow_id, body.inputs, expected_status=body.expected_status
+        )
+
+    @app.post("/api/regression/run")
+    def regression_run() -> Dict[str, Any]:
+        return rt.agentpack.run_all_regression_tests()
+
+    # Phase 4: Offline Airplane Mode & Durable SQLite Outbox
+    @app.post("/api/offline/mode")
+    def offline_set_mode(body: OfflineModeBody) -> Dict[str, Any]:
+        return rt.offline.set_offline_mode(body.enabled)
+
+    @app.post("/api/offline/queue")
+    def offline_queue(body: OfflineQueueBody) -> Dict[str, Any]:
+        return rt.offline.queue_cloud_task(body.task_type, body.payload, reason=body.reason)
+
+    @app.get("/api/offline/outbox")
+    def offline_list() -> Dict[str, Any]:
+        return {"offline_mode": rt.offline.offline_mode, "queued": rt.offline.list_queued()}
+
+    @app.post("/api/offline/flush")
+    def offline_flush() -> Dict[str, Any]:
+        try:
+            return rt.offline.flush_outbox()
+        except RuntimeError as exc:
+            raise HTTPException(status_code=409, detail=str(exc))
+
+    # Phase 4: Lightpanda/CDP + WebMCP + Ghost-Hands Handoff
+    @app.post("/api/browser/sessions")
+    def browser_create(body: BrowserSessionCreateBody) -> Dict[str, Any]:
+        return rt.browser.create_session(body.url, engine=body.engine, webmcp_tools=body.webmcp_tools)
+
+    @app.post("/api/browser/sessions/{session_id}/handoff")
+    def browser_handoff(session_id: str, body: BrowserHandoffBody) -> Dict[str, Any]:
+        try:
+            return rt.browser.trigger_ghost_hands_handoff(session_id, challenge_type=body.challenge_type)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.post("/api/browser/sessions/{session_id}/resume")
+    def browser_resume(session_id: str) -> Dict[str, Any]:
+        try:
+            return rt.browser.resume_after_human_handoff(session_id)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
 
     return app
