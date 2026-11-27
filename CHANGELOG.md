@@ -1,22 +1,29 @@
 # Changelog
 
-## [0.3.0] - Phase 3 Coding Powerhouse, Kanban/Sketch-to-Agent, Proactive Watchers & Everyday Suites
+## [1.0.0] - Phase 5 Final Release (Complete 5-Phase Platform)
 ### Added
-- **Zero-Token AST Codebase Graph & Anti-Bloat Guard (`src/uap/coding/ast_guard.py`):** Indexes Python/JS/TS/Rust symbols for $0.00 tokens, injects existing helpers pre-prompt (Shift-Left), and flags duplicate helper definitions in diffs.
-- **Speculative Swarm Racing in Isolated Git Worktrees (`src/uap/coding/worktree_swarm.py`):** Runs Best-of-N candidate patches in real isolated Git worktrees with `UAP_MOCK_EXTERNAL_IO=1` guard and automatic worktree cleanup.
-- **Autonomous Kanban Board, Ceremony Killer & Sketch-to-Agent Compiler (`src/uap/studio/kanban.py`):** Linear-style Kanban columns, Context-Switch Snapshots with 3-bullet resume briefs, Passive Tracker Standup/PR drafts, and visual Sketch-to-Workflow compilation.
-- **Zero-Token Event Watchers, Morning Pulse & Pocket Gateway Bridge (`src/uap/proactive/watchers.py`):** Sub-millisecond local urgency classifier (Claude Duet fix), live Morning Pulse executive health digest, and Telegram/Slack/Discord/WhatsApp `/pulse`, `/approve`, `/reject` webhook handler.
-- **Everyday Software Suites (`src/uap/suites/everyday.py`):** NotebookLM-style Strict Grounding Mode with exact `[file:line]` citations, SM-2 Anki Spaced-Repetition Flashcards, Reverse-API `cURL` Network Harvester, and zero-token local CSV Analytics.
-- **Web Studio UI v0.3:** Added live Coding Powerhouse, Kanban & Sketchpad, Morning Pulse & Pocket Gateway, and Everyday Suites panels.
+- **Universal Cross-App Time-Machine Slider (`src/uap/advanced/futuristic.py`):** Transactional SQLite action ledger with 60-second outbox delay buffer and compensating rollback payloads.
+- **Sleep-Shift Digital Twin (`src/uap/advanced/futuristic.py`):** 100% local-only style rule profiler with automatic privacy/banking keyword blocking, 1-click deletion, and strict Shadow Mode execution.
+- **Instant Micro-App Synthesizer:** Pre-verified safe interactive HTML component templates (`mortgage_calculator`, `budget_splitter`, `study_timer`, `json_diff`) rendered inside isolated iframe sandbox policies.
+- **Air-Gapped Knowledge Vault Capsule:** Permission-scoped, expiring knowledge capsules with Anti-Prompt-Extraction bulk-dump blocking and character-capped replies.
+- **Community Skill Immunizer:** Declarative-only CSS/JSON selector patch validator rejecting any executable code or shell syntax.
+- **Exo-Cluster Device Mesh Registry:** Peer registration across laptops/PCs/GPUs with automatic local-host fallback.
+- **Optional Remote Compute Manager (`src/uap/compute/remote_manager.py`):** Optional Kaggle GPU/REA batch manifest builder (with 30 hrs/week quota guard & `stop_after_job=True`) and Cloud GPU Bursting planner (with mandatory `auto_shutdown_minutes` cap).
+- **Studio UI v1.0:** Complete unified local control plane across all 5 phases.
+
+## [0.4.0] - Phase 4 540+ Compressed Tool Catalog, `.agentpack`, Offline Mode & Tauri v2
+- 540+ compressed built-in tool catalog (`<200 KB` gzip, `0 MB` idle RAM) across 9 professions + Intent-to-Pack Auto-Assembler.
+- SHA-256 signed `.agentpack` portable export/import + saved workflow regression runner.
+- Offline Airplane Mode + durable SQLite outbox, Lightpanda/CDP + WebMCP + Ghost-Hands handoff, and Tauri v2 desktop shell config.
+
+## [0.3.0] - Phase 3 Coding Powerhouse, Kanban/Sketch-to-Agent, Proactive Watchers & Everyday Suites
+- Zero-Token AST Codebase Graph + Shift-Left Symbol Injection + Anti-Bloat Diff Gate + Isolated Git Worktree Speculative Swarm Racing.
+- Autonomous Kanban Board + Ceremony Killer + Sketch-to-Agent Compiler.
+- Zero-Token Event Watchers + Morning Pulse Brief + Pocket Gateway Bridge + Strict Grounding Citations + SM-2 Flashcards + Reverse-API Harvester + Local CSV Analytics.
 
 ## [0.2.0] - Phase 2 Studio UI Overhaul, In-UI Key Manager, Multi-Agent Builder & Live Connectors + MCP
-### Added
-- Redesigned dark-glass Web Studio UI v0.2 with Adaptive Persona Switcher and interactive draggable Obsidian-style Knowledge Graph.
-- In-UI Providers & API Keys Manager (`src/uap/router/provider_store.py`) with live `Test Connection` diagnostics.
-- Custom Multi-Agent Builder & Shared Blackboard Teams (`src/uap/agents/studio_agents.py`).
-- Universal Live Connectors Hub (`src/uap/connectors/hub.py`) for SQLite DBs, GitHub CI, Vercel, HTTP health, and local folders.
-- Top 15 Verified 1-Click MCP Presets, SHA-256 Rug-Pull Lock, Zero-Token Tool Router, and A2A `/.well-known/agent-card.json`.
+- Redesigned dark-glass Studio UI with Adaptive Persona Switcher & interactive draggable Obsidian-style Knowledge Graph.
+- In-UI Providers & API Keys Manager, Custom Multi-Agent Blackboard Teams, Universal Live Connectors Hub, Top 15 Verified MCP Presets with Rug-Pull Lock, and A2A Agent Card.
 
 ## [0.1.0] - Phase 1 Core Platform
-### Added
-- Core BYOK Router, Security Firewall (PII Airlock, Egress Leak Detector, Dual-Plane Taint, SHA-256 Hash-Locked Approvals, Shadow Mode), Git-backed Obsidian `.vault/` + SQLite FTS5, Explore -> Freeze -> Self-Heal Workflows + Step-N Replay, Hardware Governor, and CLI.
+- Smart BYOK Router, Local PII Airlock, Egress-Only Leak Detector, SHA-256 Hash-Locked Approvals & Shadow Mode, Git-Backed Obsidian `.vault/` + SQLite FTS5, Explore -> Freeze -> Self-Heal Workflows + Replay Time-Machine, Hardware Governor, and CLI.

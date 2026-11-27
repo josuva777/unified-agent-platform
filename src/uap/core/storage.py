@@ -279,6 +279,55 @@ class LocalDatabase:
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 );
+
+                -- Phase 5: Time-Machine, Digital Twin, Vault Capsules, Exo-Cluster & Remote Compute
+                CREATE TABLE IF NOT EXISTS time_machine_ledger (
+                    id TEXT PRIMARY KEY,
+                    app_name TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    rollback_json TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    dispatch_after TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS twin_style_rules (
+                    id TEXT PRIMARY KEY,
+                    category TEXT NOT NULL,
+                    rule_text TEXT NOT NULL,
+                    shadow_only INTEGER NOT NULL DEFAULT 1,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS vault_capsules (
+                    id TEXT PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    excerpts_json TEXT NOT NULL,
+                    max_chars_per_reply INTEGER NOT NULL DEFAULT 280,
+                    sha256 TEXT NOT NULL,
+                    expires_at TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS exo_peers (
+                    id TEXT PRIMARY KEY,
+                    device_name TEXT NOT NULL,
+                    ram_gb REAL NOT NULL,
+                    vram_gb REAL NOT NULL DEFAULT 0.0,
+                    transport TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'online',
+                    last_heartbeat_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS remote_jobs (
+                    id TEXT PRIMARY KEY,
+                    provider TEXT NOT NULL,
+                    job_name TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
                 """
             )
             self._conn.commit()
