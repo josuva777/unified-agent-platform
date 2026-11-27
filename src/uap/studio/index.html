@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Unified Agent Platform — Studio v0.2</title>
+  <title>Unified Agent Platform — Studio v0.3</title>
   <style>
     :root {
       --bg: #070B14;
@@ -156,7 +156,7 @@
       <div class="logo-orb">U</div>
       <div>
         <div class="logo-title">Unified Agent</div>
-        <div class="logo-sub">Studio v0.2 • Local-First BYOK</div>
+        <div class="logo-sub">Studio v0.3 • Local-First BYOK</div>
       </div>
     </div>
 
@@ -176,6 +176,7 @@
     <button class="nav-btn" onclick="showTab('providers', this)">Providers & API Keys <span class="badge" id="nav-keys-badge">0</span></button>
     <button class="nav-btn" onclick="showTab('connectors', this)">Live Connectors & MCP <span class="badge" id="nav-conn-badge">0</span></button>
     <button class="nav-btn" onclick="showTab('workflows', this)">Frozen Workflows <span class="badge">$0</span></button>
+    <button class="nav-btn" onclick="showTab('powerhouse', this)">Coding, Kanban & Suites <span class="badge">v0.3</span></button>
 
     <div class="nav-group">Control & Safety</div>
     <button class="nav-btn" onclick="showTab('approvals', this)">Shadow Inbox & Gates <span class="badge" id="nav-apr-badge">0</span></button>
@@ -217,7 +218,7 @@
             <input id="chat-mem-q" placeholder="Vault memory query (optional)" style="max-width:210px;" />
           </div>
           <div class="chat-box" id="chat-thread">
-            <div class="msg assistant">Welcome to Unified Agent Studio v0.2. Add your OpenRouter, OmniRouter, or Free LLM API key in "Providers & API Keys" (zero .env editing needed), then chat here with automatic local PII redaction and cost tracking.</div>
+            <div class="msg assistant">Welcome to Unified Agent Studio v0.3. Add your OpenRouter, OmniRouter, or Free LLM API key in "Providers & API Keys" (zero .env editing needed), then chat here with automatic local PII redaction and cost tracking.</div>
           </div>
           <div class="row">
             <input id="chat-message" placeholder="Ask anything... (Enter to send)" onkeydown="if(event.key==='Enter') sendChat()" style="flex:1;" />
@@ -513,6 +514,51 @@
         </div>
       </div>
     </section>
+
+    <!-- 9. PHASE 3 POWERHOUSE: CODING AST, KANBAN/SKETCH, MORNING PULSE & EVERYDAY SUITES -->
+    <section id="tab-powerhouse" class="tab">
+      <div class="header-row">
+        <div>
+          <h1>Phase 3 Powerhouse — AST Guard, Kanban, Morning Pulse & Everyday Suites</h1>
+          <p class="subtitle">Zero-token AST indexing, Autonomous Kanban + Sketch-to-Agent, Morning Pulse brief, Strict Grounding citations, SM-2 Flashcards, Reverse-API, and CSV Analytics.</p>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="loadPulse()">Refresh Morning Pulse</button>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Morning Pulse Executive Brief</h3>
+          <div id="pulse-out" class="code-box">Click Refresh Morning Pulse to inspect live alerts, Shadow Inbox, Kanban, and spend.</div>
+          <label>Sketch-to-Agent Quick Compiler (comma-separated steps)</label>
+          <div class="row">
+            <input id="sketch-boxes" value="Uppercase Text, Count Words" style="flex:1;" />
+            <button class="btn btn-violet btn-sm" onclick="compileSketch()">Compile to $0 Workflow</button>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Strict Grounding Mode (NotebookLM-Style Citations)</h3>
+          <div class="row">
+            <input id="ground-q" placeholder="Ask a question grounded strictly in your vault..." style="flex:1;" />
+            <button class="btn btn-primary btn-sm" onclick="runStrictGround()">Search Grounded</button>
+          </div>
+          <div id="ground-out" class="code-box" style="margin-top:8px;">Returns exact [file:line] citations and refuses to hallucinate.</div>
+        </div>
+        <div class="card">
+          <h3>Reverse-API Network Harvester (cURL → Python)</h3>
+          <textarea id="curl-in">curl -X GET https://api.github.com/repos/josuva777/unified-agent-platform -H "Cookie: track=1"</textarea>
+          <button class="btn btn-violet btn-sm" style="margin-top:8px;" onclick="runReverseApi()">Harvest Clean API Tool</button>
+          <div id="curl-out" class="code-box" style="margin-top:8px;">Strips tracking cookies and parameterizes auth tokens automatically.</div>
+        </div>
+        <div class="card">
+          <h3>Local CSV Analytics ($0.00 Tokens)</h3>
+          <textarea id="csv-in">item,price
+Laptop,850
+Monitor,320
+Keyboard,95</textarea>
+          <button class="btn btn-primary btn-sm" style="margin-top:8px;" onclick="runCsvAnalyze()">Analyze CSV Locally</button>
+          <div id="csv-out" class="code-box" style="margin-top:8px;">Instant local min/max/mean & schema check.</div>
+        </div>
+      </div>
+    </section>
   </main>
 
   <div class="toast" id="toast"></div>
@@ -548,7 +594,30 @@
       document.getElementById('tab-' + name).classList.add('active');
       if (btn) btn.classList.add('active');
       if (name === 'vault') setTimeout(() => loadGraph(), 60);
-      refreshAll();
+  
+    async function loadPulse() {
+      const res = await api('/api/proactive/morning-pulse');
+      document.getElementById('pulse-out').textContent = JSON.stringify(res, null, 2);
+    }
+    async function compileSketch() {
+      const boxes = document.getElementById('sketch-boxes').value.split(',').map(s => ({ label: s.trim() })).filter(x => x.label);
+      const res = await api('/api/sketch/compile', { method: 'POST', body: JSON.stringify({ name: 'Sketch Workflow', boxes }) });
+      toast('Compiled ' + res.compiled_boxes + ' boxes into $0 workflow!');
+      loadWorkflows();
+    }
+    async function runStrictGround() {
+      const res = await api('/api/suites/strict-ground', { method: 'POST', body: JSON.stringify({ question: document.getElementById('ground-q').value }) });
+      document.getElementById('ground-out').textContent = res.answer;
+    }
+    async function runReverseApi() {
+      const res = await api('/api/suites/reverse-api', { method: 'POST', body: JSON.stringify({ curl_command: document.getElementById('curl-in').value }) });
+      document.getElementById('curl-out').textContent = res.generated_python;
+    }
+    async function runCsvAnalyze() {
+      const res = await api('/api/suites/csv-analyze', { method: 'POST', body: JSON.stringify({ csv_text: document.getElementById('csv-in').value }) });
+      document.getElementById('csv-out').textContent = JSON.stringify(res, null, 2);
+    }
+    refreshAll();
     }
 
     async function api(path, opts) {

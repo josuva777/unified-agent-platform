@@ -12,6 +12,11 @@ from pydantic import BaseModel, Field
 
 from uap import __version__
 from uap.agents.studio_agents import AgentStudioManager
+from uap.coding.ast_guard import build_shift_left_symbol_prompt, check_diff_for_duplication, index_repository_ast
+from uap.coding.worktree_swarm import run_speculative_swarm_race
+from uap.proactive.watchers import ProactiveEngine
+from uap.studio.kanban import KanbanAndSketchManager
+from uap.suites.everyday import EverydaySuites
 from uap.connectors.hub import ConnectorsHub
 from uap.core.config import Settings
 from uap.core.hardware import HardwareGovernor
@@ -181,6 +186,91 @@ class MCPRouteBody(BaseModel):
     top_k: int = 4
 
 
+
+
+# Phase 3 Request Schemas
+class ASTIndexBody(BaseModel):
+    repo_path: str
+    max_files: int = 300
+
+
+class ShiftLeftBody(BaseModel):
+    repo_path: str
+    task: str
+    top_k: int = 8
+
+
+class AntiBloatBody(BaseModel):
+    repo_path: str
+    proposed_code: str
+
+
+class SwarmRaceBody(BaseModel):
+    repo_path: str
+    candidates: List[Dict[str, Any]]
+    test_command: List[str]
+    timeout_sec: int = 20
+
+
+class KanbanCardBody(BaseModel):
+    title: str
+    description: str = ""
+    column_name: str = "Backlog"
+    priority: str = "medium"
+
+
+class KanbanMoveBody(BaseModel):
+    column_name: str
+
+
+class ContextSnapshotBody(BaseModel):
+    project_name: str
+    open_files: List[str] = Field(default_factory=list)
+    active_notes: str = ""
+
+
+class SketchCompileBody(BaseModel):
+    name: str
+    boxes: List[Dict[str, str]]
+
+
+class WatcherIngestBody(BaseModel):
+    source: str
+    event_type: str
+    payload: Dict[str, Any] = Field(default_factory=dict)
+    threshold: float = 0.60
+
+
+class PocketCommandBody(BaseModel):
+    channel: str
+    sender: str = "owner"
+    command_text: str
+
+
+class StrictGroundBody(BaseModel):
+    question: str
+    limit: int = 5
+
+
+class FlashcardCreateBody(BaseModel):
+    front: str
+    back: str
+    deck: str = "default"
+    source_ref: str = ""
+
+
+class FlashcardReviewBody(BaseModel):
+    quality: int
+
+
+class ReverseAPIBody(BaseModel):
+    curl_command: str
+
+
+class CSVAnalyzeBody(BaseModel):
+    csv_text: str
+
+
 class PlatformRuntime:
     """Holds all initialized live subsystems for a single Unified Agent Platform instance."""
 
@@ -200,6 +290,9 @@ class PlatformRuntime:
         self.agent_studio = AgentStudioManager(self.db, self.router)
         self.connectors = ConnectorsHub(self.db, self.vault, transport=transport)
         self.mcp = MCPManager(self.db)
+        self.kanban = KanbanAndSketchManager(self.db, self.workflows)
+        self.proactive = ProactiveEngine(self.db, self.approvals)
+        self.suites = EverydaySuites(self.db)
 
 
 def create_app(
@@ -602,5 +695,124 @@ def create_app(
     @app.post("/api/mcp/route")
     def route_mcp_tools(body: MCPRouteBody) -> Dict[str, Any]:
         return rt.mcp.route_tools_zero_token(body.prompt, top_k=body.top_k)
+
+    # Phase 3: Coding Powerhouse (AST Guard + Git Worktree Swarm Racing)
+    @app.post("/api/coding/ast-index")
+    def coding_ast_index(body: ASTIndexBody) -> Dict[str, Any]:
+        try:
+            return index_repository_ast(body.repo_path, max_files=body.max_files)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.post("/api/coding/shift-left")
+    def coding_shift_left(body: ShiftLeftBody) -> Dict[str, Any]:
+        try:
+            return build_shift_left_symbol_prompt(body.repo_path, body.task, top_k=body.top_k)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.post("/api/coding/anti-bloat-check")
+    def coding_anti_bloat(body: AntiBloatBody) -> Dict[str, Any]:
+        try:
+            return check_diff_for_duplication(body.repo_path, body.proposed_code)
+        except FileNotFoundError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.post("/api/coding/swarm-race")
+    def coding_swarm_race(body: SwarmRaceBody) -> Dict[str, Any]:
+        try:
+            return run_speculative_swarm_race(
+                repo_path=body.repo_path,
+                candidates=body.candidates,
+                test_command=body.test_command,
+                timeout_sec=body.timeout_sec,
+            )
+        except (ValueError, PermissionError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    # Phase 3: Autonomous Kanban, Ceremony Killer & Sketch-to-Agent
+    @app.get("/api/kanban/cards")
+    def kanban_list() -> Dict[str, Any]:
+        return rt.kanban.list_cards()
+
+    @app.post("/api/kanban/cards")
+    def kanban_create(body: KanbanCardBody) -> Dict[str, Any]:
+        return rt.kanban.create_card(
+            title=body.title,
+            description=body.description,
+            column_name=body.column_name,
+            priority=body.priority,
+        )
+
+    @app.post("/api/kanban/cards/{card_id}/move")
+    def kanban_move(card_id: str, body: KanbanMoveBody) -> Dict[str, Any]:
+        try:
+            return rt.kanban.move_card(card_id, body.column_name)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.post("/api/kanban/snapshot")
+    def kanban_snapshot(body: ContextSnapshotBody) -> Dict[str, Any]:
+        return rt.kanban.save_context_snapshot(body.project_name, body.open_files, body.active_notes)
+
+    @app.get("/api/kanban/standup")
+    def kanban_standup() -> Dict[str, Any]:
+        return rt.kanban.draft_ceremony_standup()
+
+    @app.post("/api/sketch/compile")
+    def sketch_compile(body: SketchCompileBody) -> Dict[str, Any]:
+        try:
+            return rt.kanban.compile_sketch_to_workflow(body.name, body.boxes)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    # Phase 3: Proactive Watchers, Morning Pulse & Pocket Gateway
+    @app.post("/api/watchers/ingest")
+    def watcher_ingest(body: WatcherIngestBody) -> Dict[str, Any]:
+        return rt.proactive.ingest_event(body.source, body.event_type, body.payload, threshold=body.threshold)
+
+    @app.get("/api/proactive/morning-pulse")
+    def proactive_pulse() -> Dict[str, Any]:
+        return rt.proactive.generate_morning_pulse()
+
+    @app.post("/api/pocket/command")
+    def pocket_command(body: PocketCommandBody) -> Dict[str, Any]:
+        try:
+            return rt.proactive.handle_pocket_command(body.channel, body.sender, body.command_text)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    # Phase 3: Everyday Software Suites
+    @app.post("/api/suites/strict-ground")
+    def suites_strict_ground(body: StrictGroundBody) -> Dict[str, Any]:
+        return rt.suites.strict_grounded_query(body.question, limit=body.limit)
+
+    @app.get("/api/suites/flashcards")
+    def suites_list_flashcards(deck: Optional[str] = None) -> Dict[str, Any]:
+        return {"flashcards": rt.suites.list_flashcards(deck=deck)}
+
+    @app.post("/api/suites/flashcards")
+    def suites_create_flashcard(body: FlashcardCreateBody) -> Dict[str, Any]:
+        return rt.suites.create_flashcard(body.front, body.back, deck=body.deck, source_ref=body.source_ref)
+
+    @app.post("/api/suites/flashcards/{card_id}/review")
+    def suites_review_flashcard(card_id: str, body: FlashcardReviewBody) -> Dict[str, Any]:
+        try:
+            return rt.suites.review_flashcard_sm2(card_id, body.quality)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+
+    @app.post("/api/suites/reverse-api")
+    def suites_reverse_api(body: ReverseAPIBody) -> Dict[str, Any]:
+        try:
+            return rt.suites.harvest_curl_to_api_tool(body.curl_command)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
+
+    @app.post("/api/suites/csv-analyze")
+    def suites_csv_analyze(body: CSVAnalyzeBody) -> Dict[str, Any]:
+        return rt.suites.analyze_csv_local(body.csv_text)
 
     return app
