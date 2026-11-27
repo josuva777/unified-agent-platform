@@ -129,7 +129,6 @@ class LocalDatabase:
                     FOREIGN KEY(run_id) REFERENCES workflow_runs(id) ON DELETE CASCADE
                 );
 
-                -- Phase 2: In-UI Provider & API Key Manager
                 CREATE TABLE IF NOT EXISTS provider_configs (
                     name TEXT PRIMARY KEY,
                     label TEXT NOT NULL,
@@ -142,7 +141,6 @@ class LocalDatabase:
                     updated_at TEXT NOT NULL
                 );
 
-                -- Phase 2: Custom Multi-Agent Builder & Shared Blackboard Teams
                 CREATE TABLE IF NOT EXISTS custom_agents (
                     id TEXT PRIMARY KEY,
                     name TEXT NOT NULL,
@@ -176,7 +174,6 @@ class LocalDatabase:
                     created_at TEXT NOT NULL
                 );
 
-                -- Phase 2: Universal Live Connectors Hub (DB, Hosting, CI/CD, APIs, Apps)
                 CREATE TABLE IF NOT EXISTS connectors (
                     id TEXT PRIMARY KEY,
                     kind TEXT NOT NULL,
@@ -191,7 +188,6 @@ class LocalDatabase:
                     updated_at TEXT NOT NULL
                 );
 
-                -- Phase 2: MCP Server Registry & Rug-Pull Schema Lock
                 CREATE TABLE IF NOT EXISTS mcp_servers (
                     id TEXT PRIMARY KEY,
                     preset_id TEXT,
@@ -205,6 +201,52 @@ class LocalDatabase:
                     locked INTEGER NOT NULL DEFAULT 1,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
+                );
+
+                -- Phase 3: Autonomous Kanban, Ceremony Killer, Watchers & Flashcards
+                CREATE TABLE IF NOT EXISTS kanban_cards (
+                    id TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    description TEXT NOT NULL DEFAULT '',
+                    column_name TEXT NOT NULL DEFAULT 'Backlog',
+                    priority TEXT NOT NULL DEFAULT 'medium',
+                    linked_workflow_id TEXT,
+                    linked_agent_id TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS context_snapshots (
+                    id TEXT PRIMARY KEY,
+                    project_name TEXT NOT NULL,
+                    open_files_json TEXT NOT NULL DEFAULT '[]',
+                    active_notes TEXT NOT NULL DEFAULT '',
+                    brief_bullets_json TEXT NOT NULL DEFAULT '[]',
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS watcher_events (
+                    id TEXT PRIMARY KEY,
+                    source TEXT NOT NULL,
+                    event_type TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    urgency_score REAL NOT NULL,
+                    escalate_to_llm INTEGER NOT NULL DEFAULT 0,
+                    reason TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                );
+
+                CREATE TABLE IF NOT EXISTS flashcards (
+                    id TEXT PRIMARY KEY,
+                    deck TEXT NOT NULL DEFAULT 'default',
+                    front TEXT NOT NULL,
+                    back TEXT NOT NULL,
+                    source_ref TEXT NOT NULL DEFAULT '',
+                    interval_days INTEGER NOT NULL DEFAULT 1,
+                    ease_factor REAL NOT NULL DEFAULT 2.5,
+                    repetitions INTEGER NOT NULL DEFAULT 0,
+                    next_review_at TEXT NOT NULL,
+                    created_at TEXT NOT NULL
                 );
                 """
             )
