@@ -101,10 +101,14 @@ def _read_process_rss_mb() -> float:
 
             counters = PROCESS_MEMORY_COUNTERS()
             counters.cb = ctypes.sizeof(PROCESS_MEMORY_COUNTERS)
-            handle = ctypes.windll.kernel32.GetCurrentProcess()
-            fn = getattr(ctypes.windll.kernel32, "K32GetProcessMemoryInfo", None)
+            kernel32 = ctypes.windll.kernel32
+            kernel32.GetCurrentProcess.restype = ctypes.c_void_p
+            handle = kernel32.GetCurrentProcess()
+            fn = getattr(kernel32, "K32GetProcessMemoryInfo", None)
             if fn is None:
                 fn = ctypes.windll.psapi.GetProcessMemoryInfo
+            fn.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong]
+            fn.restype = ctypes.c_int
             if fn(handle, ctypes.byref(counters), counters.cb):
                 return round(counters.WorkingSetSize / (1024 * 1024), 2)
             return 0.0
