@@ -96,7 +96,7 @@ class MemoryVault:
         target.write_text(content, encoding="utf-8")
         commit_sha = self._commit_all(f"human: update human/{safe_name}")
         rel = f"human/{safe_name}"
-        doc_id = self._doc_id_for("vault", rel)
+        doc_id = self._doc_id_for(str(self.vault_dir), rel)
         links = extract_wikilinks(content)
         self.db.upsert_memory_doc(
             doc_id=doc_id,
@@ -162,7 +162,7 @@ class MemoryVault:
         target.write_text(md, encoding="utf-8")
         commit_sha = self._commit_all(f"agent: propose agent/inbox/{safe_name}")
         rel = f"agent/inbox/{safe_name}"
-        doc_id = self._doc_id_for("vault", rel)
+        doc_id = self._doc_id_for(str(self.vault_dir), rel)
         links = extract_wikilinks(md)
         self.db.upsert_memory_doc(
             doc_id=doc_id,

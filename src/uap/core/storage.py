@@ -375,8 +375,7 @@ class LocalDatabase:
                 INSERT INTO memory_docs
                     (doc_id, rel_path, source_root, hemisphere, scope, valid_from, superseded_by, wikilinks_json, content, updated_at)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT(doc_id) DO UPDATE SET
-                    rel_path=excluded.rel_path,
+                ON CONFLICT(rel_path) DO UPDATE SET
                     source_root=excluded.source_root,
                     hemisphere=excluded.hemisphere,
                     scope=excluded.scope,
@@ -399,10 +398,18 @@ class LocalDatabase:
                     now,
                 ),
             )
-            self._conn.execute("DELETE FROM memory_fts WHERE doc_id = ?", (doc_id,))
+            row = self._conn.execute(
+                "SELECT doc_id FROM memory_docs WHERE rel_path = ?",
+                (rel_path,),
+            ).fetchone()
+            stored_doc_id = row["doc_id"] if row else doc_id
+            self._conn.execute(
+                "DELETE FROM memory_fts WHERE doc_id = ? OR rel_path = ?",
+                (stored_doc_id, rel_path),
+            )
             self._conn.execute(
                 "INSERT INTO memory_fts (doc_id, rel_path, content) VALUES (?, ?, ?)",
-                (doc_id, rel_path, content),
+                (stored_doc_id, rel_path, content),
             )
             self._conn.commit()
 
