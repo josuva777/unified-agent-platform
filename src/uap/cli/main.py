@@ -38,6 +38,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "serve":
         host = args.host or settings.host
         port = args.port or settings.port
+        settings.host = host
         app = create_app(settings=settings)
         uvicorn.run(app, host=host, port=port)
         return 0

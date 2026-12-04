@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from pathlib import Path
 
@@ -33,7 +34,7 @@ def _make_phase2_client(tmp_path: Path) -> TestClient:
             )
         if "bad-router.local/chat/completions" in url:
             return httpx.Response(404, text="Not Found")
-        if "health.example.local/ping" in url:
+        if "1.1.1.1/ping" in url:
             return httpx.Response(200, text="ok")
         # Generic OpenAI-compatible completion (OmniRouter / Free LLM API / OpenRouter)
         body = json.loads(request.content.decode("utf-8"))
@@ -176,6 +177,10 @@ def test_universal_live_connectors_sqlite_github_vercel_and_http(tmp_path: Path)
     q_ok = client.post(f"/api/connectors/{c_db['id']}/query", json={"sql": "SELECT * FROM users"}).json()
     assert q_ok["row_count"] == 1
     assert q_ok["rows"][0]["email"] == "dev@uap.local"
+    assert client.post(
+        f"/api/connectors/{c_db['id']}/query",
+        json={"sql": "SELECT * FROM users", "limit": -1},
+    ).status_code == 422
 
     # Destructive SQL MUST be blocked by read-only guard!
     q_drop = client.post(f"/api/connectors/{c_db['id']}/query", json={"sql": "DROP TABLE users"})
@@ -202,7 +207,7 @@ def test_universal_live_connectors_sqlite_github_vercel_and_http(tmp_path: Path)
     # 4. HTTP Server Health monitor
     c_http = client.post(
         "/api/connectors",
-        json={"kind": "http_health", "name": "Backend API", "config": {"url": "https://health.example.local/ping"}},
+        json={"kind": "http_health", "name": "Backend API", "config": {"url": "https://1.1.1.1/ping"}},
     ).json()
     chk_http = client.post(f"/api/connectors/{c_http['id']}/check").json()
     assert chk_http["status"] == "healthy"
@@ -257,10 +262,13 @@ def test_mcp_15_presets_rug_pull_lock_zero_token_router_and_a2a_card(tmp_path: P
 def test_redesigned_studio_ui_v02_and_interactive_graph_note_viewer(tmp_path: Path) -> None:
     client = _make_phase2_client(tmp_path)
     html = client.get("/").text
-    assert "vault-canvas" in html
-    assert "Universal API Keys Hub" in html
-    assert "Agent Virtual Office" in html
-    assert "Top 15 Verified 1-Click MCP Presets" in html
+    script_path = re.search(r'<script[^>]+src="([^"]+)"', html)
+    assert script_path
+    bundle = client.get("/" + script_path.group(1).removeprefix("./").lstrip("/")).text
+    assert "Knowledge vault" in bundle
+    assert "Models &amp; keys" in bundle or "Models & keys" in bundle
+    assert "Agents" in bundle
+    assert "Verified presets" in bundle
 
     graph = client.get("/api/memory/graph").json()
     assert len(graph["nodes"]) >= 3

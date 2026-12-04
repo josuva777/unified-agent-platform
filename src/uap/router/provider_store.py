@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import json
+import ipaddress
 import re
 from typing import Any, Dict, List, Optional
+from urllib.parse import quote, urlsplit
 
 import httpx
 
@@ -20,6 +22,40 @@ def mask_key(key: str) -> str:
     if len(key) <= 8:
         return "*" * len(key)
     return f"{key[:4]}...{key[-4:]}"
+
+
+def validate_provider_base_url(base_url: str) -> str:
+    clean_url = base_url.strip().rstrip("/")
+    try:
+        parsed = urlsplit(clean_url)
+        hostname = parsed.hostname
+        parsed.port
+    except ValueError as exc:
+        raise ValueError("Provider Base URL must be a valid HTTP(S) URL.") from exc
+
+    if parsed.scheme not in {"http", "https"} or not hostname:
+        raise ValueError("Provider Base URL must use http:// or https:// and include a hostname.")
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("Provider Base URL must not contain embedded credentials.")
+    if parsed.query or parsed.fragment:
+        raise ValueError("Provider Base URL must not contain a query string or fragment.")
+
+    if parsed.scheme == "http" and hostname.lower().rstrip(".") != "localhost":
+        try:
+            address = ipaddress.ip_address(hostname.split("%", 1)[0])
+        except ValueError as exc:
+            raise ValueError("Plain HTTP provider URLs are allowed only for localhost services; use HTTPS.") from exc
+        if not address.is_loopback:
+            raise ValueError("Plain HTTP provider URLs are allowed only for localhost services; use HTTPS.")
+    return clean_url
+
+
+def redact_provider_error(message: str, secrets: List[str]) -> str:
+    redacted = message
+    for secret in sorted({value for value in secrets if value}, key=len, reverse=True):
+        redacted = redacted.replace(secret, "[REDACTED]")
+        redacted = redacted.replace(quote(secret, safe=""), "[REDACTED]")
+    return redacted
 
 
 def normalize_gemini_model(model: str) -> str:
@@ -122,11 +158,11 @@ class ProviderStore:
         if not slug:
             raise ValueError("Provider name cannot be empty.")
         preset = next((p for p in PROVIDER_PRESETS if p["name"] == slug), None)
-        clean_url = (base_url.strip() or (preset["base_url"] if preset else "")).rstrip("/")
-        if not clean_url.startswith(("http://", "https://")):
-            raise ValueError("Base URL must start with http:// or https://")
+        clean_url = validate_provider_base_url(base_url.strip() or (preset["base_url"] if preset else ""))
 
         proto = protocol.strip().lower() or (preset["protocol"] if preset else "openai")
+        if proto not in {"openai", "anthropic", "gemini"}:
+            raise ValueError("Protocol must be openai, anthropic, or gemini.")
         model = default_model.strip() or (preset["default_model"] if preset else "auto")
         if proto == "gemini":
             model = normalize_gemini_model(model)
@@ -224,8 +260,9 @@ class ProviderStore:
         models: List[str] = []
         async with httpx.AsyncClient(timeout=20.0, transport=self.transport) as client:
             try:
+                base_url = validate_provider_base_url(spec.base_url)
                 if spec.protocol == "gemini":
-                    resp = await client.get(f"{spec.base_url}/models", params={"key": key})
+                    resp = await client.get(f"{base_url}/models", params={"key": key})
                     resp.raise_for_status()
                     for item in resp.json().get("models", []):
                         methods = item.get("supportedGenerationMethods", [])
@@ -235,7 +272,7 @@ class ProviderStore:
                                 models.append(normalize_gemini_model(raw_name))
                 elif spec.protocol == "anthropic":
                     resp = await client.get(
-                        f"{spec.base_url}/models",
+                        f"{base_url}/models",
                         headers={"x-api-key": key, "anthropic-version": "2023-06-01"},
                     )
                     if resp.status_code == 200:
@@ -245,7 +282,7 @@ class ProviderStore:
                 else:
                     headers = {"Authorization": f"Bearer {key}"}
                     headers.update(spec.extra_headers)
-                    resp = await client.get(f"{spec.base_url}/models", headers=headers)
+                    resp = await client.get(f"{base_url}/models", headers=headers)
                     resp.raise_for_status()
                     data = resp.json()
                     raw_list = data.get("data", data) if isinstance(data, dict) else data
@@ -255,7 +292,12 @@ class ProviderStore:
                             if mid:
                                 models.append(str(mid))
             except Exception as exc:
-                return {"ok": False, "provider": slug, "models": [spec.default_model], "error": str(exc)}
+                return {
+                    "ok": False,
+                    "provider": slug,
+                    "models": [spec.default_model],
+                    "error": redact_provider_error(str(exc), [key]),
+                }
 
         deduped = sorted(set(models))
         if deduped:
@@ -342,15 +384,16 @@ class ProviderStore:
         key = spec.api_keys[0]
         async with httpx.AsyncClient(timeout=20.0, transport=self.transport) as client:
             try:
+                base_url = validate_provider_base_url(spec.base_url)
                 if spec.protocol == "anthropic":
                     resp = await client.post(
-                        f"{spec.base_url}/messages",
+                        f"{base_url}/messages",
                         headers={"x-api-key": key, "anthropic-version": "2023-06-01", "content-type": "application/json"},
                         json={"model": model, "max_tokens": 8, "messages": [{"role": "user", "content": "ping"}]},
                     )
                 elif spec.protocol == "gemini":
                     resp = await client.post(
-                        f"{spec.base_url}/models/{model}:generateContent",
+                        f"{base_url}/models/{model}:generateContent",
                         params={"key": key},
                         headers={"content-type": "application/json"},
                         json={"contents": [{"role": "user", "parts": [{"text": "ping"}]}]},
@@ -359,13 +402,19 @@ class ProviderStore:
                     headers = {"Authorization": f"Bearer {key}", "Content-Type": "application/json"}
                     headers.update(spec.extra_headers)
                     resp = await client.post(
-                        f"{spec.base_url}/chat/completions",
+                        f"{base_url}/chat/completions",
                         headers=headers,
                         json={"model": model, "max_tokens": 8, "messages": [{"role": "user", "content": "ping"}]},
                     )
                 if resp.status_code < 400:
                     return {"ok": True, "provider": slug, "model": model, "http_status": resp.status_code, "message": f"Connected cleanly to {slug} ({model})."}
-                hint = " Tip: Check if your Base URL needs '/v1' at the end." if (resp.status_code == 404 and not spec.base_url.endswith("/v1")) else ""
-                return {"ok": False, "provider": slug, "model": model, "http_status": resp.status_code, "error": f"HTTP {resp.status_code}: {resp.text[:220]}{hint}"}
+                hint = " Tip: Check if your Base URL needs '/v1' at the end." if (resp.status_code == 404 and not base_url.endswith("/v1")) else ""
+                error = redact_provider_error(resp.text[:220], [key])
+                return {"ok": False, "provider": slug, "model": model, "http_status": resp.status_code, "error": f"HTTP {resp.status_code}: {error}{hint}"}
             except Exception as exc:
-                return {"ok": False, "provider": slug, "model": model, "error": str(exc)}
+                return {
+                    "ok": False,
+                    "provider": slug,
+                    "model": model,
+                    "error": redact_provider_error(str(exc), [key]),
+                }

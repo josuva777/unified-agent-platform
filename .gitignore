@@ -13,8 +13,11 @@ env/
 *.db-shm
 .pytest_cache/
 dist/
+!src/uap/studio/dist/
+!src/uap/studio/dist/**
 build/
 *.egg-info/
 .DS_Store
 Thumbs.db
 *.log
+frontend/node_modules/

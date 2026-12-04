@@ -10,8 +10,16 @@ Thank you for contributing! This project follows a strict **zero-fake, zero-plac
 
 ## Development Setup
 ```bash
+cd frontend
+npm ci
+npm run build
+cd ..
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
 pytest -v
 ```
+
+For frontend work, leave `uap serve` running in one terminal and start
+`npm --prefix frontend run dev` in another. Vite serves the React/TypeScript
+Studio and proxies API requests to the local FastAPI server.

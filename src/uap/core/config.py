@@ -41,6 +41,7 @@ class ProviderSpec:
 class Settings:
     host: str = "127.0.0.1"
     port: int = 8420
+    api_token: str = ""
     data_dir: Path = field(default_factory=lambda: Path(".uap_data"))
     vault_dir: Path = field(default_factory=lambda: Path(".vault"))
     shadow_mode: bool = True
@@ -133,6 +134,7 @@ class Settings:
         return cls(
             host=os.environ.get("UAP_HOST", "127.0.0.1"),
             port=int(os.environ.get("UAP_PORT", "8420")),
+            api_token=os.environ.get("UAP_API_TOKEN", "").strip(),
             data_dir=data_dir,
             vault_dir=vault_dir,
             shadow_mode=os.environ.get("UAP_SHADOW_MODE", "true").lower() in {"1", "true", "yes"},

@@ -1,4 +1,4 @@
-"""Speculative Swarm Racing (Best-of-N in Isolated Git Worktrees with Mocked I/O Guard)."""
+"""Speculative swarm racing in temporary Git worktrees."""
 
 from __future__ import annotations
 
@@ -19,15 +19,32 @@ def run_speculative_swarm_race(
 ) -> Dict[str, Any]:
     """
     Spin up isolated Git worktrees (one per candidate patch/model), apply candidate
-    file edits inside each worktree, run the real test command with UAP_MOCK_EXTERNAL_IO=1
-    (preventing duplicate emails/Stripe charges/POSTs), pick the verified passing winner,
-    and remove all temporary worktrees cleanly.
+    file edits inside each worktree, run the test command with a cooperative
+    UAP_MOCK_EXTERNAL_IO hint, pick the verified passing winner, and clean up.
     """
+    if not candidates or len(candidates) > 8:
+        raise ValueError("Provide between 1 and 8 candidates for swarm racing.")
+    if not test_command or len(test_command) > 32 or any(not isinstance(arg, str) or not arg for arg in test_command):
+        raise ValueError("Test command must contain between 1 and 32 non-empty string arguments.")
+    if not 1 <= timeout_sec <= 120:
+        raise ValueError("Test timeout must be between 1 and 120 seconds.")
+    for candidate in candidates:
+        if not isinstance(candidate, dict):
+            raise ValueError("Each swarm candidate must be an object.")
+        edits = candidate.get("file_edits", {})
+        if not isinstance(edits, dict) or len(edits) > 100:
+            raise ValueError("Each candidate must contain at most 100 file edits.")
+        if any(
+            not isinstance(rel_file, str)
+            or not isinstance(content, str)
+            or len(content.encode("utf-8")) > 1_000_000
+            for rel_file, content in edits.items()
+        ):
+            raise ValueError("Candidate file edits must be strings no larger than 1 MB each.")
+
     root = Path(repo_path).expanduser().resolve()
     if not (root / ".git").exists():
         raise ValueError(f"'{root}' is not a Git repository.")
-    if not candidates:
-        raise ValueError("Provide at least 1 candidate for swarm racing.")
 
     results: List[Dict[str, Any]] = []
     winner: Dict[str, Any] | None = None
@@ -41,21 +58,28 @@ def run_speculative_swarm_race(
 
             t0 = time.perf_counter()
             subprocess.run(
-                ["git", "worktree", "add", "--detach", str(wt_dir), "HEAD"],
+                ["git", "worktree", "add", "--no-checkout", str(wt_dir), "HEAD"],
                 cwd=str(root),
                 capture_output=True,
                 text=True,
                 check=True,
             )
             try:
+                subprocess.run(
+                    ["git", "-C", str(wt_dir), "checkout", "--detach", "HEAD"],
+                    cwd=str(root),
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                )
                 for rel_file, content in edits.items():
                     target = (wt_dir / rel_file).resolve()
-                    if not str(target).startswith(str(wt_dir.resolve())):
+                    if not target.is_relative_to(wt_dir.resolve()):
                         raise PermissionError(f"Path traversal blocked in candidate '{label}': {rel_file}")
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_text(content, encoding="utf-8")
 
-                # Mocked I/O Multiplexer env guard: prevents non-idempotent external POST/email/billing side effects
+                # This flag is only a hint; it does not sandbox network or other side effects.
                 env = dict(os.environ)
                 env["UAP_MOCK_EXTERNAL_IO"] = "1"
                 env["UAP_SWARM_CANDIDATE"] = label
@@ -77,7 +101,7 @@ def run_speculative_swarm_race(
                     "duration_ms": dur_ms,
                     "stdout_tail": proc.stdout[-400:],
                     "stderr_tail": proc.stderr[-300:],
-                    "mocked_external_io": True,
+                    "external_io_guard": "cooperative_env_flag_only",
                 }
                 results.append(entry)
                 if passed and winner is None:

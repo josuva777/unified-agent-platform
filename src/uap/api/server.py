@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import base64
+import hmac
+import ipaddress
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import httpx
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from uap import __version__
@@ -174,7 +177,7 @@ class ConnectorCreateBody(BaseModel):
 
 class ConnectorQueryBody(BaseModel):
     sql: str
-    limit: int = 50
+    limit: int = Field(default=50, ge=1, le=500)
 
 
 class MCPRegisterBody(BaseModel):
@@ -217,7 +220,7 @@ class SwarmRaceBody(BaseModel):
     repo_path: str
     candidates: List[Dict[str, Any]]
     test_command: List[str]
-    timeout_sec: int = 20
+    timeout_sec: int = Field(default=20, ge=1, le=120)
 
 
 class KanbanCardBody(BaseModel):
@@ -441,15 +444,78 @@ def create_app(
     settings: Optional[Settings] = None,
     transport: Optional[httpx.AsyncBaseTransport] = None,
 ) -> FastAPI:
+    settings = settings or Settings.from_env()
+    if settings.api_token and len(settings.api_token) < 32:
+        raise ValueError("UAP_API_TOKEN must contain at least 32 characters.")
     rt = PlatformRuntime(settings=settings, transport=transport)
     app = FastAPI(title="Unified Agent Platform", version=__version__)
     app.state.runtime = rt
 
-    studio_html_path = Path(__file__).resolve().parent.parent / "studio" / "index.html"
+    @app.middleware("http")
+    async def protect_control_plane(request, call_next):
+        path = request.url.path
+        if not (path.startswith("/api/") or path == "/.well-known/agent-card.json"):
+            return await call_next(request)
+        if path == "/api/health":
+            return await call_next(request)
+
+        if rt.settings.api_token:
+            scheme, separator, supplied_token = request.headers.get("authorization", "").partition(" ")
+            if (
+                not separator
+                or scheme.lower() != "bearer"
+                or not hmac.compare_digest(
+                    supplied_token.encode("utf-8"),
+                    rt.settings.api_token.encode("utf-8"),
+                )
+            ):
+                return JSONResponse(
+                    {"detail": "A valid bearer token is required."},
+                    status_code=401,
+                    headers={"WWW-Authenticate": "Bearer"},
+                )
+        else:
+            bind_host = rt.settings.host.strip().strip("[]").lower()
+            try:
+                loopback_bind = bind_host == "localhost" or ipaddress.ip_address(bind_host).is_loopback
+            except ValueError:
+                loopback_bind = False
+
+            if not loopback_bind:
+                return JSONResponse(
+                    {"detail": "Remote control-plane access requires UAP_API_TOKEN."},
+                    status_code=403,
+                )
+
+        return await call_next(request)
+
+    studio_dist_path = Path(__file__).resolve().parent.parent / "studio" / "dist"
+    studio_html_path = studio_dist_path / "index.html"
 
     @app.get("/", response_class=HTMLResponse)
-    def serve_studio() -> str:
-        return studio_html_path.read_text(encoding="utf-8")
+    def serve_studio() -> HTMLResponse:
+        html = studio_html_path.read_text(encoding="utf-8")
+        csp = (
+            "default-src 'self'; "
+            "script-src 'self'; style-src 'self'; font-src 'self'; "
+            "connect-src 'self' http://127.0.0.1:8420; img-src 'self' data:; "
+            "object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+        )
+        return HTMLResponse(
+            html,
+            headers={
+                "Content-Security-Policy": csp,
+                "X-Content-Type-Options": "nosniff",
+                "Referrer-Policy": "no-referrer",
+                "X-Frame-Options": "DENY",
+            },
+        )
+
+    app.mount(
+        "/assets",
+        StaticFiles(directory=str(studio_dist_path / "assets")),
+        name="studio-assets",
+    )
 
     @app.get("/.well-known/agent-card.json")
     def a2a_agent_card() -> Dict[str, Any]:
@@ -567,6 +633,8 @@ def create_app(
             raise HTTPException(status_code=403, detail=str(exc))
         except ProviderRoutingError as exc:
             raise HTTPException(status_code=502, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
 
     # Security & Shadow Inbox
     @app.post("/api/security/airlock-test")
@@ -795,6 +863,8 @@ def create_app(
             return await rt.connectors.check_connector(connector_id)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
 
     @app.post("/api/connectors/{connector_id}/query")
     def query_connector(connector_id: str, body: ConnectorQueryBody) -> Dict[str, Any]:
@@ -804,6 +874,8 @@ def create_app(
             raise HTTPException(status_code=404, detail=str(exc))
         except PermissionError as exc:
             raise HTTPException(status_code=403, detail=str(exc))
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc))
 
     # Phase 2: MCP 15 Presets, Rug-Pull Lock & Zero-Token Tool Router
     @app.get("/api/mcp/presets")
@@ -868,6 +940,11 @@ def create_app(
 
     @app.post("/api/coding/swarm-race")
     def coding_swarm_race(body: SwarmRaceBody) -> Dict[str, Any]:
+        if not rt.settings.api_token:
+            raise HTTPException(
+                status_code=403,
+                detail="Set UAP_API_TOKEN to enable the code-executing swarm endpoint.",
+            )
         try:
             return run_speculative_swarm_race(
                 repo_path=body.repo_path,

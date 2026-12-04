@@ -1,0 +1,14 @@
+.git
+.venv
+venv
+env
+frontend/node_modules
+node_modules
+__pycache__
+.pytest_cache
+.uap_data
+.vault
+.env
+*.db
+*.db-wal
+*.db-shm

@@ -5,7 +5,7 @@
   "identifier": "org.unifiedagentplatform.studio",
   "build": {
     "devUrl": "http://127.0.0.1:8420",
-    "frontendDist": "../../src/uap/studio"
+    "frontendDist": "../../src/uap/studio/dist"
   },
   "app": {
     "windows": [
@@ -18,7 +18,7 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self' http://127.0.0.1:8420; img-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
     }
   },
   "bundle": {

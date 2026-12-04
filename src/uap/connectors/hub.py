@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import re
+import socket
 import sqlite3
 import uuid
 from pathlib import Path
 from typing import Any, Dict, List, Optional
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -20,6 +23,54 @@ FORBIDDEN_SQL_RE = re.compile(
     r"\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE|TRUNCATE|ATTACH|DETACH|VACUUM)\b",
     re.IGNORECASE,
 )
+
+
+def _pin_http_health_url(url: str) -> tuple[str, str, bytes]:
+    parsed = urlsplit(url)
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        raise ValueError("HTTP health URLs must use http:// or https:// and include a hostname.")
+    if parsed.username is not None or parsed.password is not None:
+        raise ValueError("HTTP health URLs must not contain embedded credentials.")
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("HTTP health URL has an invalid port.") from exc
+
+    host = parsed.hostname.rstrip(".").encode("idna").decode("ascii").lower()
+    if host == "localhost" or host.endswith((".localhost", ".local", ".internal", ".home.arpa")):
+        raise ValueError("HTTP health URLs cannot target local or internal hostnames.")
+
+    try:
+        addresses = [ipaddress.ip_address(host)]
+    except ValueError:
+        if "." not in host:
+            raise ValueError("HTTP health URLs must use a public hostname.")
+        try:
+            lookup_port = port or (443 if parsed.scheme == "https" else 80)
+            addresses = [
+                ipaddress.ip_address(result[4][0].split("%", 1)[0])
+                for result in socket.getaddrinfo(host, lookup_port, type=socket.SOCK_STREAM)
+            ]
+        except (OSError, UnicodeError) as exc:
+            raise ValueError("HTTP health URL hostname could not be safely resolved.") from exc
+        except ValueError as exc:
+            raise ValueError("HTTP health URL has an invalid port or hostname.") from exc
+
+    if not addresses or any(not address.is_global for address in addresses):
+        raise ValueError("HTTP health URLs cannot resolve to private, reserved, or local IP addresses.")
+
+    address = addresses[0].compressed
+    address_host = f"[{address}]" if ":" in address else address
+    original_host = f"[{host}]" if ":" in host else host
+    host_header = original_host + (f":{port}" if port else "")
+    pinned_netloc = address_host + (f":{port}" if port else "")
+    pinned_url = parsed._replace(netloc=pinned_netloc).geturl()
+    return pinned_url, host_header, host.encode("ascii")
+
+
+def _validate_http_health_url(url: str) -> str:
+    _pin_http_health_url(url)
+    return url
 
 
 class ConnectorsHub:
@@ -53,6 +104,8 @@ class ConnectorsHub:
         valid_kinds = {"sqlite_db", "github_repo", "vercel", "http_health", "local_folder"}
         if kind not in valid_kinds:
             raise ValueError(f"Unsupported connector kind '{kind}'. Supported: {sorted(valid_kinds)}")
+        if kind == "http_health":
+            _validate_http_health_url(str(config.get("url", "")).strip())
 
         cid = f"conn_{uuid.uuid4().hex[:10]}"
         now = utc_now_iso()
@@ -193,9 +246,22 @@ class ConnectorsHub:
 
             if kind == "http_health":
                 url = str(cfg.get("url", "")).strip()
+                pinned_url, host_header, sni_hostname = _pin_http_health_url(url)
                 headers = {"Authorization": f"Bearer {secret}"} if secret else {}
+                headers["Host"] = host_header
                 try:
-                    resp = await client.get(url, headers=headers)
+                    async with httpx.AsyncClient(
+                        timeout=15.0,
+                        transport=self.transport,
+                        trust_env=False,
+                    ) as health_client:
+                        request = health_client.build_request(
+                            "GET",
+                            pinned_url,
+                            headers=headers,
+                            extensions={"sni_hostname": sni_hostname},
+                        )
+                        resp = await health_client.send(request, follow_redirects=False)
                     ok = resp.status_code < 400
                     return self._save_check(
                         connector_id,
@@ -212,6 +278,8 @@ class ConnectorsHub:
         conn = self.get_connector(connector_id)
         if not conn or conn["kind"] != "sqlite_db":
             raise KeyError(f"SQLite connector '{connector_id}' not found")
+        if not 1 <= limit <= 500:
+            raise ValueError("Query limit must be between 1 and 500 rows.")
         if not READ_ONLY_SQL_RE.match(sql) or FORBIDDEN_SQL_RE.search(sql):
             raise PermissionError("Read-only guard: Only SELECT/PRAGMA/EXPLAIN queries are allowed here.")
 

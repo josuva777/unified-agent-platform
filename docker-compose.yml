@@ -2,7 +2,9 @@ services:
   uap:
     build: .
     ports:
-      - "8420:8420"
+      - "127.0.0.1:8420:8420"
+    environment:
+      UAP_API_TOKEN: ${UAP_API_TOKEN:?Set UAP_API_TOKEN in .env before starting Docker}
     env_file:
       - .env
     volumes:

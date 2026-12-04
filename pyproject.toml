@@ -28,7 +28,7 @@ uap = "uap.cli.main:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"uap.studio" = ["*.html", "*.css", "*.js"]
+"uap.studio" = ["dist/index.html", "dist/assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

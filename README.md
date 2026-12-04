@@ -53,22 +53,37 @@ Every feature below is 100% implemented, wired end-to-end (backend + Web Studio 
 # 1. Clone and configure
 cp .env.example .env
 # Add your OpenRouter, OmniRouter, Gemini, OpenAI, Anthropic, or Ollama key to .env
+# For Docker or remote access, set UAP_API_TOKEN to a unique random secret (at least 32 characters).
 
-# 2. Install (Python 3.11+)
+# 2. Build the React Studio (Node.js 22+)
+npm --prefix frontend ci
+npm --prefix frontend run build
+
+# 3. Install the backend (Python 3.11+)
 pip install -e ".[dev]"
 
-# 3. Verify everything passes locally
+# 4. Verify everything passes locally
 pytest -v
 
-# 4. Launch Web Studio + API Control Plane
+# 5. Launch Web Studio + API Control Plane
 uap serve
 # Open http://127.0.0.1:8420
 ```
 
+For frontend development, run `uap serve` in one terminal and
+`npm --prefix frontend run dev` in another, then open `http://127.0.0.1:5173`.
+Vite proxies API requests to the local FastAPI server.
+
 Or run with Docker:
 ```bash
+# Set UAP_API_TOKEN in .env first. Docker publishes only on localhost.
 docker compose up -d
 ```
+
+The API is loopback-only by default. When `UAP_API_TOKEN` is configured, all control-plane
+routes except `/api/health` require `Authorization: Bearer <token>`; the Studio prompts
+for the token and keeps it only for the current browser session. The code-executing
+swarm endpoint is disabled until a token is configured.
 
 ## Full Roadmap & Zero-Feature-Drop Traceability
 

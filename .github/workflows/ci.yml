@@ -11,6 +11,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+      - name: Build React Studio
+        run: |
+          npm ci --prefix frontend
+          npm run build --prefix frontend
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
         with:
@@ -26,7 +36,7 @@ jobs:
           pat = re.compile(r'(sk-[A-Za-z0-9]{20,}|sk-or-v1-[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{35})')
           hits = []
           for p in pathlib.Path('.').rglob('*'):
-              if p.is_file() and '.git' not in p.parts and p.suffix in {'.py', '.md', '.yml', '.yaml', '.json', '.env', '.html', '.js'}:
+              if p.is_file() and not {'.git', 'node_modules'}.intersection(p.parts) and p.suffix in {'.py', '.md', '.yml', '.yaml', '.json', '.env', '.html', '.js'}:
                   txt = p.read_text(errors='ignore')
                   if pat.search(txt) and 'test' not in p.name.lower():
                       hits.append(str(p))

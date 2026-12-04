@@ -12,18 +12,20 @@ from uap.api.server import create_app
 from uap.core.config import Settings
 
 
-def _make_phase3_client(tmp_path: Path) -> TestClient:
+def _make_phase3_client(tmp_path: Path, api_token: str = "") -> TestClient:
     settings = Settings(
         data_dir=tmp_path / "data",
         vault_dir=tmp_path / "vault",
         shadow_mode=True,
         pii_airlock_enabled=True,
+        api_token=api_token,
         default_provider="openrouter",
         default_model="openrouter/free",
         providers={},
     )
     app = create_app(settings=settings)
-    return TestClient(app)
+    headers = {"Authorization": f"Bearer {api_token}"} if api_token else {}
+    return TestClient(app, headers=headers)
 
 
 def test_ast_codebase_graph_shift_left_and_anti_bloat_guard(tmp_path: Path) -> None:
@@ -67,7 +69,7 @@ def test_ast_codebase_graph_shift_left_and_anti_bloat_guard(tmp_path: Path) -> N
 
 
 def test_speculative_swarm_racing_in_isolated_git_worktrees(tmp_path: Path) -> None:
-    client = _make_phase3_client(tmp_path)
+    client = _make_phase3_client(tmp_path, api_token="swarm-test-token-" + "x" * 24)
 
     # Create a real temporary Git repo with a failing bug in math_ops.py
     repo = tmp_path / "race_repo"
@@ -82,6 +84,17 @@ def test_speculative_swarm_racing_in_isolated_git_worktrees(tmp_path: Path) -> N
     )
     subprocess.run(["git", "add", "-A"], cwd=str(repo), check=True, capture_output=True)
     subprocess.run(["git", "commit", "-m", "init"], cwd=str(repo), check=True, capture_output=True)
+
+    traversal = client.post(
+        "/api/coding/swarm-race",
+        json={
+            "repo_path": str(repo),
+            "test_command": [sys.executable, "check_add.py"],
+            "candidates": [{"label": "PathTraversal", "file_edits": {"../wt_0escape/escaped.py": "unsafe"}}],
+        },
+    )
+    assert traversal.status_code == 400
+    assert "Path traversal blocked" in traversal.json()["detail"]
 
     # Race 2 candidates: Candidate A fails, Candidate B fixes the bug and passes
     race = client.post(
@@ -98,7 +111,7 @@ def test_speculative_swarm_racing_in_isolated_git_worktrees(tmp_path: Path) -> N
     assert race["candidates_tested"] == 2
     assert race["winner"]["label"] == "Model_B_Fixed"
     assert race["winner"]["passed"] is True
-    assert race["winner"]["mocked_external_io"] is True
+    assert race["winner"]["external_io_guard"] == "cooperative_env_flag_only"
 
 
 def test_kanban_ceremony_killer_and_sketch_to_agent_compiler(tmp_path: Path) -> None:

@@ -338,6 +338,10 @@ def test_workflow_explore_freeze_assertions_self_heal_and_replay(tmp_path: Path)
     assert replayed["traces"][0]["status"] == "replayed_cached"
     assert replayed["traces"][1]["status"] == "succeeded"
     assert replayed["traces"][1]["output"]["count"] == 2
+    with pytest.raises(ValueError, match="Replay step"):
+        engine.replay_from_step(failed_run["id"], from_step=-1, override_steps=patched_steps)
+    with pytest.raises(ValueError, match="Replay step"):
+        engine.replay_from_step(failed_run["id"], from_step=len(patched_steps), override_steps=patched_steps)
 
 
 def test_fastapi_server_and_studio_ui_end_to_end(tmp_path: Path) -> None:

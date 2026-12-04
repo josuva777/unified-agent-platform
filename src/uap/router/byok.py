@@ -12,7 +12,7 @@ import httpx
 
 from uap.core.config import ProviderSpec, Settings
 from uap.core.storage import LocalDatabase, utc_now_iso
-from uap.router.provider_store import normalize_gemini_model
+from uap.router.provider_store import normalize_gemini_model, redact_provider_error, validate_provider_base_url
 from uap.router.token_optimizer import optimize_messages_for_tokens
 from uap.security.airlock import AirlockSession, assert_egress_safe
 
@@ -261,7 +261,9 @@ class BYOKRouter:
                     attempts.append(f"{prov_name}:no_api_key")
                     continue
 
-                target_url = (base_url_override.rstrip("/") if (base_url_override and prov_name == primary_name) else spec.base_url)
+                target_url = validate_provider_base_url(
+                    base_url_override if (base_url_override and prov_name == primary_name) else spec.base_url
+                )
                 target_model = (model if (model and prov_name == primary_name) else spec.default_model)
 
                 for key_idx, key in enumerate(keys):
@@ -299,13 +301,16 @@ class BYOKRouter:
                     except httpx.HTTPStatusError as exc:
                         code = exc.response.status_code
                         attempts.append(f"{prov_name}[key#{key_idx+1}]:http_{code}")
-                        last_error = f"{prov_name} HTTP {code}: {exc.response.text[:200]}"
+                        last_error = redact_provider_error(
+                            f"{prov_name} HTTP {code}: {exc.response.text[:200]}",
+                            keys,
+                        )
                         if code in {429, 500, 502, 503, 504}:
                             continue
                         break
                     except Exception as exc:
                         attempts.append(f"{prov_name}[key#{key_idx+1}]:{type(exc).__name__}")
-                        last_error = str(exc)
+                        last_error = redact_provider_error(str(exc), keys)
                         continue
 
         raise ProviderRoutingError(

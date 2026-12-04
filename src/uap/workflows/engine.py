@@ -176,6 +176,8 @@ class WorkflowEngine:
             raise KeyError(f"Workflow {wf_id} not found")
 
         steps = override_steps if override_steps is not None else wf["steps"]
+        if not 0 <= from_step < len(steps):
+            raise ValueError(f"Replay step must be between 0 and {len(steps) - 1}.")
         run_id = f"run_{uuid.uuid4().hex[:10]}"
         started_at = utc_now_iso()
 

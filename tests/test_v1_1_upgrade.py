@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import httpx
@@ -143,9 +144,12 @@ def test_chat_to_agent_n8n_graph_code_view_and_studio_v11_ui(tmp_path: Path) -> 
     assert len(built["views"]["n8n_graph"]["nodes"]) == 5
     assert "async def run" in built["views"]["python_code"]
 
-    # Studio v1.1 UI has NO top-left Developer/Student persona bar and HAS Virtual Office + 4 modes
+    # React Studio exposes the current agent workspace and reasoning modes.
     html = client.get("/").text
     assert "persona-bar" not in html
-    assert "Agent Virtual Office" in html
-    assert "XHigh" in html
-    assert "n8n Visual Canvas" in html
+    script_path = re.search(r'<script[^>]+src="([^"]+)"', html)
+    assert script_path
+    bundle = client.get("/" + script_path.group(1).removeprefix("./").lstrip("/")).text
+    assert "Agents" in bundle
+    assert "Max" in bundle
+    assert "Workflow" in bundle
